@@ -1,0 +1,52 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-e2e/
+build/
+coverage/
+.vite/
+
+# environment and secrets (only .env.example is committed)
+.env
+.env.*
+!.env.example
+
+# database credentials and the dedicated MySQL data folder (these normally live outside the repo; ignored here as a safety net)
+root.cnf
+*.cnf
+mirro-mysql-data/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# logs and temp
+*.log
+npm-debug.log*
+.tmp/
+tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# local databases and data directories
+*.sqlite
+*.db
+mysql-data/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Playwright artifacts
+test-results/
+playwright-report/
+
+# Private working notes for Claude sessions (machine specific); the public developer guide is docs/DEVELOPMENT.md
+CLAUDE.md
+.claude/

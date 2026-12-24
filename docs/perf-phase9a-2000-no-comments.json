@@ -1,0 +1,239 @@
+{
+  "label": "phase9a-2000-no-comments",
+  "measuredAt": "2026-12-24T10:41:31.794Z",
+  "environment": "headless Microsoft Edge, software rendering, one local machine, MySQL, API and realtime on the same machine",
+  "runs": 5,
+  "sizes": {
+    "2000": {
+      "objects": 2000,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 671,
+          "min": 630,
+          "max": 790,
+          "runs": [
+            790,
+            690,
+            652,
+            671,
+            630
+          ]
+        },
+        "firstPaintMs": {
+          "median": 687,
+          "min": 646,
+          "max": 850,
+          "runs": [
+            850,
+            705,
+            671,
+            687,
+            646
+          ]
+        },
+        "interactiveMs": {
+          "median": 697,
+          "min": 653,
+          "max": 860,
+          "runs": [
+            860,
+            713,
+            681,
+            697,
+            653
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 563,
+          "min": 514,
+          "max": 632,
+          "runs": [
+            563,
+            564,
+            549,
+            632,
+            514
+          ]
+        },
+        "firstPaintMs": {
+          "median": 581,
+          "min": 532,
+          "max": 648,
+          "runs": [
+            581,
+            583,
+            564,
+            648,
+            532
+          ]
+        },
+        "interactiveMs": {
+          "median": 589,
+          "min": 540,
+          "max": 658,
+          "runs": [
+            591,
+            589,
+            571,
+            658,
+            540
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          90,
+          91,
+          92,
+          93,
+          94
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.6,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7,
+            16.7,
+            16.6
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.9,
+          "min": 16.8,
+          "max": 17,
+          "runs": [
+            16.9,
+            16.8,
+            16.9,
+            16.9,
+            17
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.7,
+          "min": 16.6,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.6,
+            16.7,
+            16.6,
+            16.7
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.9,
+          "runs": [
+            16.8,
+            16.8,
+            16.9,
+            16.9,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.8,
+          "min": 16.7,
+          "max": 17,
+          "runs": [
+            17,
+            16.7,
+            16.8,
+            16.7,
+            16.9
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.9,
+          "min": 16.8,
+          "max": 16.9,
+          "runs": [
+            16.9,
+            16.8,
+            16.9,
+            16.9,
+            16.8
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          2051,
+          2052,
+          2053,
+          2054,
+          2055
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 17.4,
+          "min": 17.2,
+          "max": 18,
+          "runs": [
+            18,
+            17.4,
+            17.4,
+            17.2,
+            17.5
+          ]
+        },
+        "panP95Ms": {
+          "median": 17.1,
+          "min": 16.9,
+          "max": 33.3,
+          "runs": [
+            33.3,
+            17.1,
+            16.9,
+            17,
+            33.1
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 21.2,
+          "min": 20.3,
+          "max": 21.7,
+          "runs": [
+            20.3,
+            21.2,
+            21.6,
+            21.7,
+            20.9
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 33.4,
+          "min": 33.3,
+          "max": 33.5,
+          "runs": [
+            33.3,
+            33.4,
+            33.4,
+            33.5,
+            33.4
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 54.3,
+        "min": 53.4,
+        "max": 54.4,
+        "runs": [
+          53.9,
+          54.3,
+          54.3,
+          54.4,
+          53.4
+        ]
+      }
+    }
+  }
+}

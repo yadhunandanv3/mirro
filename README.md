@@ -1,0 +1,207 @@
+# Mirro
+
+Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people edit one infinite canvas at the same time, work done offline merges cleanly when a device reconnects, and an assistant can cluster sticky notes, turn a text description into a diagram, or summarise a board.
+
+![Two browsers editing the same board](docs/screenshots/03-two-browsers-synchronized.png)
+
+**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); prepared for a single-port deployment but **not deployed yet**. Export (PNG/SVG/PDF), templates and the bonus items are **not implemented**. See [Known limitations](#known-limitations).
+
+## Contents
+[Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Known limitations](#known-limitations) · [Documentation](#documentation)
+
+## Features
+* **Accounts and boards:** registration and login (15-minute access token kept in memory, opaque HttpOnly refresh cookie), workspaces, boards (create, rename, delete, search, recent, shared with me).
+* **Roles and sharing:** owner, editor, commenter and viewer, enforced on the server for every action; share links grant editor, commenter or viewer, never owner.
+* **Canvas:** sticky notes, rectangles, ellipses, text, connectors and frames; resize, multi-select, colours, copy and paste, layers, per-user undo and redo, pan and zoom.
+* **Realtime collaboration:** live cursors, selections and avatars; concurrent edits converge (Yjs).
+* **Offline work:** edits made offline are stored in the browser and merged on reconnect.
+* **AI facilitator:** cluster sticky notes, generate a diagram from text, summarise a board; every AI change is one undoable step.
+* **Version history:** automatic and manual versions, restore with a safety copy.
+* **Comments:** anchored threads, replies, `@mentions`, resolve, and a notification bell.
+* **Evaluation API:** the four REST hooks required by the assignment, see [Evaluation API](#evaluation-api).
+
+| Collaboration and presence | AI clustering |
+|---|---|
+| ![Cursors, selections and avatars of several users](docs/screenshots/phase5/01-multi-user-cursors-avatars-selection.png) | ![Sticky notes grouped into clusters by the AI facilitator](docs/screenshots/phase6/03-clustered-sticky-notes.png) |
+
+| Version history | Comment thread |
+|---|---|
+| ![List of saved board versions](docs/screenshots/phase7/03-version-list.png) | ![A comment thread with replies on an object](docs/screenshots/phase8/02-thread-with-replies.png) |
+
+| Offline mode | Sharing |
+|---|---|
+| ![Editing while offline](docs/screenshots/05-offline-mode.png) | ![Share dialog with the join link masked](docs/screenshots/06-share-dialog.png) |
+
+## Architecture
+```mermaid
+flowchart LR
+  B[Browser<br/>React + Yjs + IndexedDB outbox]
+  subgraph Host[One container, one public port]
+    A[API process<br/>Express]
+    R[Realtime process<br/>ws + Yjs rooms]
+    W[AI worker process<br/>job queue]
+  end
+  DB[(MySQL)]
+  G[Gemini API<br/>free tier]
+  B -- "HTTPS: static app and /api/*" --> A
+  B -- "WSS /ws (byte tunnel)" --> A
+  A -- "private loopback tunnel" --> R
+  A -- "internal HTTP + secret" --> R
+  W -- "internal HTTP + secret" --> R
+  A --> DB
+  R --> DB
+  W --> DB
+  W -- "HTTPS, quota-guarded" --> G
+```
+* The **realtime process owns every live board** (one Yjs document per board). Browsers, REST calls, AI edits and restores all change a board only through it, so there is one writer per board.
+* Board content is stored as an ordered log of Yjs updates plus snapshots in MySQL; an update is acknowledged only after the database commit.
+* Comments and notifications live in ordinary MySQL tables, never in the Yjs document.
+* The **worker never touches a board directly**: it reads through the internal gateway and returns validated operations that the realtime process applies atomically.
+* In development the three services listen on 5000, 5001 and 5002 and the Vite dev server on 5173. In production the API is the only public process (see [Production build](#production-build-and-start)).
+
+Full design: [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md).
+
+## Technology and why
+| Choice | Reason |
+|---|---|
+| React, Vite, Tailwind, React Konva | fast component UI; canvas rendering that stays smooth with 2,000 objects |
+| Yjs (CRDT), `ws`, `y-protocols`, `y-indexeddb` | conflict-free concurrent and offline editing without a custom merge algorithm |
+| Express, Zod | a plain REST API with one validated contract per endpoint |
+| MySQL 8 (`mysql2`, no ORM) | required by the assignment; transactions give the commit-before-acknowledge guarantee |
+| MySQL job queue (no Redis) | one fewer service to host; leases and quotas are rows in the same database |
+| Google Gemini behind a provider interface | free tier fits the assignment; the interface keeps tests on a deterministic provider |
+| Vitest, Playwright | fast unit and integration tests; real-browser tests of collaboration, offline and roles |
+
+## Repository layout
+```
+client/    React app                      server/    Express API, auth, permissions, evaluation hooks, /ws proxy
+realtime/  WebSocket service, Yjs rooms   worker/    AI worker, Gemini provider, quota
+shared/    schemas, roles, protocol, config helpers (the root export is browser-safe)
+database/  numbered SQL migrations, runner, db:check, db:compat
+tests/     unit, integration, end-to-end, smoke, performance scripts
+scripts/   production launcher (start-all) and the optional Windows MySQL helper
+docs/      architecture, protocol, API, evaluation, performance, deployment
+```
+
+## Local setup
+Requirements: Node.js 20 or newer (22 recommended), npm, and MySQL 8.0 or newer you can log in to.
+
+```bash
+npm install
+cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, JWT_SECRET, INTERNAL_SECRET
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # use for each secret
+npm run db:migrate       # creates the database if your user may, then applies the 7 migrations
+npm run db:check         # read-only check
+npm run dev              # client 5173, API 5000, realtime 5001, worker 5002
+```
+Open <http://localhost:5173>, create an account, create a board and press **Share** to invite a second browser. Without `GEMINI_API_KEY` and `GEMINI_MODEL` the AI panel reports that AI is not configured; everything else works.
+
+On Windows, `scripts/mysql/` can run a Mirro-only MySQL instance on `127.0.0.1:3399`; see [`docs/LOCAL_MYSQL.md`](docs/LOCAL_MYSQL.md). Any MySQL 8 works equally well.
+
+## Configuration
+Every variable is documented in [`.env.example`](.env.example). Only `VITE_*` variables reach the browser. Names that matter:
+
+| Group | Variables |
+|---|---|
+| Database | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED`, `DB_POOL_SIZE`, `DB_SERVER_PUBLIC_KEY_FILE` (local MySQL without TLS only) |
+| Secrets | `JWT_SECRET`, `INTERNAL_SECRET` (at least 32 characters, never committed) |
+| Ports | `SERVER_PORT` or the host's `PORT` (API only), `REALTIME_PORT`, `WORKER_PORT`, optional `SERVER_HOST`, `REALTIME_HOST`, `WORKER_HOST` |
+| Hosting | `NODE_ENV`, `TRUST_PROXY`, `CORS_ORIGIN`, `ALLOWED_HOSTS`, `CLIENT_DIST_DIR`, `SERVE_CLIENT`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `WS_PROXY_*` |
+| Features | `EVAL_ENABLED`, `AI_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_RPM_LIMIT`, `AI_DAILY_LIMIT` |
+
+Never put `NODE_ENV` in `.env` (Vite would build the client in development mode); set it in the host's settings.
+
+## Commands
+| Command | Purpose |
+|---|---|
+| `npm run dev` | client, API, realtime and worker together (`dev:client`, `dev:server`, `dev:realtime`, `dev:worker` for one) |
+| `npm run db:migrate` / `db:check` | apply migrations (safe to repeat; `--no-create-db` for hosted databases) / read-only check |
+| `npm run db:compat` | compatibility check for a dedicated empty candidate database (never touches `mirro_db`) |
+| `npm run build` | production build of the client |
+| `npm start` | production launcher: API, realtime and worker as three processes |
+| `npm run lint`, `npm test` | ESLint; Vitest (unit and integration; database tests use `mirro_test_db`) |
+| `npm run test:e2e` | Playwright in Microsoft Edge on isolated ports against `mirro_test_db` (`E2E_PROXY=1` runs it through the single public port) |
+| `npm run test:eval` | evaluation smoke test of the four REST hooks (own isolated stack) |
+| `npm run smoke -- v1..v8` | deployment feasibility checks |
+
+## Production build and start
+```bash
+npm ci --include=dev
+npm run build                     # client/dist
+node database/migrate.js --no-create-db   # or npm run db:migrate
+NODE_ENV=production PORT=10000 npm start
+```
+`npm start` ([`scripts/start-all.mjs`](scripts/start-all.mjs)) runs three separate processes. The host's `PORT` goes to the **API only** (bound to `0.0.0.0`); realtime and the worker bind private loopback ports (5001, 5002) and never read `PORT`. The API serves `client/dist` (found automatically; `npm start` refuses to run in production without a build) and tunnels `WSS /ws` to the private realtime process, so the browser only ever talks to one origin. Deployment notes and a `render.yaml` for a single free Render web service are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md); **nothing has been deployed**, so there is no public URL.
+
+## Evaluation API
+Enabled only when `EVAL_ENABLED=true` (otherwise these routes answer 404). Bearer tokens come from the session endpoint. Details, rate limits and the browser bootstrap link: [`docs/EVALUATION.md`](docs/EVALUATION.md).
+
+| Request | Response (HTTP 200) |
+|---|---|
+| `POST /api/eval/session` | `{ "board_id", "owner_token", "editor_token", "commenter_token", "viewer_token" }` |
+| `GET /api/boards/{id}/objects` | `{ "objects": [ { "id", "type", "x", "y", "w", "h", "text", ... } ] }` |
+| `POST /api/boards/{id}/objects` (owner or editor) | `{ "id": "..." }`; `type` is `sticky`, `rect`, `ellipse`, `text`, `connector` or `frame` |
+| `PATCH /api/boards/{id}/objects/{objectId}` (owner or editor) | the updated object |
+
+```bash
+curl -s -X POST http://localhost:5000/api/eval/session
+```
+`npm run test:eval` exercises all four hooks, all four roles, all six types and a concurrent burst.
+
+## Testing
+Results of the most recent full run on the author's machine (Windows 11, Node 22):
+
+| Suite | Result |
+|---|---|
+| `npm test` (Vitest, 55 files) | 741 passed |
+| Browser suite through the single public port (`E2E_PROXY=1`) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
+| `npm run test:eval` | 10 of 10 |
+| `npm run lint`, `npm run build` | clean |
+
+Earlier full browser runs included one timing-related failure that passed when rerun alone (documented in [`docs/PROGRESS.md`](docs/PROGRESS.md)). Automated tests never call Gemini.
+
+## Performance
+Measured on one development machine with a production build in headless Edge using software rendering. These are **local figures, not a prediction for any host**; the method and raw data are in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) and `docs/perf-*.json`.
+
+| Measurement | Result |
+|---|---|
+| Board with 2,000 objects, cold load to interactive | median about 0.68 to 0.70 s (range 0.65 to 0.86 s, 3 to 5 runs) |
+| Pan, drag and resize at normal zoom with 2,000 objects | about 16.7 ms per frame |
+| 2,000 objects plus 300 comment threads, zoomed-out pan | about 20 ms average (about 17 ms without comments) |
+| Server memory (API + realtime + worker), 2,000-object board, 11 clients, 300 threads | about 190 to 240 MiB working set (Windows) |
+
+The canvas mounts only the objects near the viewport; Yjs remains the single source of truth.
+
+## How it works
+**AI facilitator.** A request becomes a row in `ai_jobs`; the worker claims it, reserves quota in `ai_usage_log` (10 requests per minute and 400 per day by default, retries counted, no fallback model), sends the board text to Gemini as delimited untrusted data, validates the reply against strict schemas and hands a fixed set of operations (create frame, create object, connect, adopt) to the realtime process. Realtime applies them to a fork, commits them with the AI operation record in one MySQL transaction, then publishes them. Model output can never change anything outside that operation set. See [`docs/AI_FACILITATOR.md`](docs/AI_FACILITATOR.md).
+
+**AI undo and redo.** Each applied AI job stores the inverse operations. Undo restores a field only if it still holds the AI's value and deletes a created object only if it is unchanged, so it never overwrites later human edits or brings back something a person deleted. Ctrl+Z steps over AI changes for the person who requested them; redo is symmetric.
+
+**Offline synchronisation.** Local edits go into a Yjs document and a durable outbox in IndexedDB. While offline the board stays editable; on reconnect the client runs the Yjs sync handshake and uploads what the server has not acknowledged. The save indicator shows "Saved" only when the handshake is complete and the outbox is empty. If a board was restored while a device was away, unsynced work is saved as a recovery copy first. See [`docs/CANVAS.md`](docs/CANVAS.md) and [`docs/REALTIME_PROTOCOL.md`](docs/REALTIME_PROTOCOL.md).
+
+**Version history.** Versions are full copies independent of the update log (automatic versions are kept up to 20, manual up to 50). Restoring is an ordinary Yjs update against the current document, computed on a fork and committed with a "before restore" safety version, so connected users see it live and it can be undone. A background compaction keeps the update log small. See [`docs/VERSION_HISTORY.md`](docs/VERSION_HISTORY.md).
+
+## Known limitations
+* Not implemented: PNG/SVG/PDF export, templates, voice to sticky notes, AI design critique through comments, multi-instance realtime scaling.
+* Not deployed. Hosted behaviour (TLS, a hosted MySQL such as TiDB, free-host cold starts, 512 MB memory) is **unverified**; `docs/DEPLOYMENT.md` lists what to check.
+* One realtime process per deployment (single writer per board); no horizontal scaling.
+* Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
+* "10 or more concurrent editors" is verified with 12 WebSocket clients and 6 real browsers, not with 10 browsers.
+* The live Gemini integration was exercised with a small number of real requests during development; automated tests use a deterministic provider.
+
+## Documentation
+| Topic | Document |
+|---|---|
+| Architecture and decisions | [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md), [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
+| REST API | [`docs/API.md`](docs/API.md), [`docs/EVALUATION.md`](docs/EVALUATION.md) |
+| Realtime protocol and `/ws` proxy | [`docs/REALTIME_PROTOCOL.md`](docs/REALTIME_PROTOCOL.md) |
+| Canvas, presence, performance | [`docs/CANVAS.md`](docs/CANVAS.md), [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) |
+| AI facilitator | [`docs/AI_FACILITATOR.md`](docs/AI_FACILITATOR.md) |
+| Version history | [`docs/VERSION_HISTORY.md`](docs/VERSION_HISTORY.md) |
+| Comments and notifications | [`docs/COMMENTS_AND_NOTIFICATIONS.md`](docs/COMMENTS_AND_NOTIFICATIONS.md) |
+| Requirements audit | [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md) |
+| Production readiness and database compatibility | [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) |
+| Deployment and hosting research | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), [`docs/DEPLOYMENT_FEASIBILITY.md`](docs/DEPLOYMENT_FEASIBILITY.md) |
+| Local MySQL helper (Windows) | [`docs/LOCAL_MYSQL.md`](docs/LOCAL_MYSQL.md) |
+| Development log | [`docs/PROGRESS.md`](docs/PROGRESS.md) |

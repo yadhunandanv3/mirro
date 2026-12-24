@@ -1,0 +1,16 @@
+{
+  "name": "@mirro/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mirro AI worker: job queue, provider abstraction (Gemini), layout and result hand-off to the realtime service.",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@google/genai": "^3.12.0",
+    "@mirro/shared": "*"
+  }
+}

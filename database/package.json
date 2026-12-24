@@ -1,0 +1,15 @@
+{
+  "name": "@mirro/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Versioned SQL migrations, migration runner and connectivity check for Mirro",
+  "scripts": {
+    "migrate": "node migrate.js",
+    "check": "node check.js"
+  },
+  "dependencies": {
+    "@mirro/shared": "*",
+    "mysql2": "^3.27.0"
+  }
+}

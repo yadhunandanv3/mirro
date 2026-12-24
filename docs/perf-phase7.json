@@ -1,0 +1,235 @@
+{
+  "label": "phase7",
+  "measuredAt": "2026-12-24T08:30:41.005Z",
+  "environment": "headless Microsoft Edge, software rendering, one local machine, MySQL, API and realtime on the same machine",
+  "runs": 3,
+  "sizes": {
+    "2000": {
+      "objects": 2000,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 645,
+          "min": 627,
+          "max": 701,
+          "runs": [
+            701,
+            645,
+            627
+          ]
+        },
+        "firstPaintMs": {
+          "median": 662,
+          "min": 641,
+          "max": 750,
+          "runs": [
+            750,
+            662,
+            641
+          ]
+        },
+        "interactiveMs": {
+          "median": 671,
+          "min": 649,
+          "max": 757,
+          "runs": [
+            757,
+            671,
+            649
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 521,
+          "min": 505,
+          "max": 529,
+          "runs": [
+            505,
+            529,
+            521
+          ]
+        },
+        "firstPaintMs": {
+          "median": 535,
+          "min": 521,
+          "max": 541,
+          "runs": [
+            521,
+            541,
+            535
+          ]
+        },
+        "interactiveMs": {
+          "median": 543,
+          "min": 528,
+          "max": 547,
+          "runs": [
+            528,
+            547,
+            543
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          90,
+          91,
+          92
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.9,
+          "min": 16.9,
+          "max": 16.9,
+          "runs": [
+            16.9,
+            16.9,
+            16.9
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.7,
+          "min": 16.6,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.6
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.7,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.7,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 17.1,
+          "runs": [
+            16.7,
+            16.7,
+            17.1
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          2051,
+          2052,
+          2053
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.9,
+          "runs": [
+            16.7,
+            16.7,
+            16.9
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.9,
+          "min": 16.9,
+          "max": 17.2,
+          "runs": [
+            16.9,
+            16.9,
+            17.2
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 17.2,
+          "min": 16.9,
+          "max": 17.2,
+          "runs": [
+            16.9,
+            17.2,
+            17.2
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 17,
+          "min": 16.9,
+          "max": 17,
+          "runs": [
+            16.9,
+            17,
+            17
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 38.9,
+        "min": 38,
+        "max": 39.7,
+        "runs": [
+          39.7,
+          38.9,
+          38
+        ]
+      },
+      "storage": {
+        "beforeCompaction": {
+          "updateRows": 6,
+          "updateBytes": 304430,
+          "snapshots": [
+            {
+              "upToSeq": 3,
+              "bytes": 166219
+            },
+            {
+              "upToSeq": 6,
+              "bytes": 339759
+            },
+            {
+              "upToSeq": 9,
+              "bytes": 470578
+            }
+          ]
+        },
+        "afterCompaction": {
+          "updateRows": 3,
+          "updateBytes": 130854,
+          "snapshots": [
+            {
+              "upToSeq": 6,
+              "bytes": 339759
+            },
+            {
+              "upToSeq": 9,
+              "bytes": 470578
+            }
+          ]
+        }
+      }
+    }
+  }
+}

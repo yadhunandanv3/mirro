@@ -1,0 +1,214 @@
+{
+  "label": "before-trace",
+  "objects": 2000,
+  "mounted": 2000,
+  "loadTimeline": [
+    {
+      "ms": 294,
+      "name": "goto resolved (load event)",
+      "extra": ""
+    },
+    {
+      "ms": 297,
+      "name": "http 200 /api/auth/refresh",
+      "extra": ""
+    },
+    {
+      "ms": 333,
+      "name": "http 200 /api/boards/:id",
+      "extra": ""
+    },
+    {
+      "ms": 334,
+      "name": "http 200 /api/boards/:id",
+      "extra": ""
+    },
+    {
+      "ms": 899,
+      "name": "websocket created",
+      "extra": ""
+    },
+    {
+      "ms": 919,
+      "name": "ws sent {\"t\":\"auth\",\"t",
+      "extra": ""
+    },
+    {
+      "ms": 944,
+      "name": "ws {\"t\":\"ready\",\"role\":\"owner\",",
+      "extra": ""
+    },
+    {
+      "ms": 944,
+      "name": "ws sent binary",
+      "extra": "24 B"
+    },
+    {
+      "ms": 944,
+      "name": "ws sent binary",
+      "extra": "4 B"
+    },
+    {
+      "ms": 945,
+      "name": "ws binary frame 1",
+      "extra": "0 KB"
+    },
+    {
+      "ms": 2691,
+      "name": "ws binary frame 2",
+      "extra": "429 KB"
+    },
+    {
+      "ms": 2691,
+      "name": "ws binary frame 3",
+      "extra": "0 KB"
+    },
+    {
+      "ms": 2691,
+      "name": "ws sent binary",
+      "extra": "5 B"
+    },
+    {
+      "ms": 2968,
+      "name": "ws {\"t\":\"synced\",\"seq\":8}",
+      "extra": ""
+    },
+    {
+      "ms": 2988,
+      "name": "document synchronised",
+      "extra": "2000 objects"
+    },
+    {
+      "ms": 3020,
+      "name": "objects mounted",
+      "extra": "2000 mounted"
+    },
+    {
+      "ms": 3026,
+      "name": "interactive (connected, saved)",
+      "extra": ""
+    }
+  ],
+  "slowestAssets": [
+    {
+      "n": "react-konva.js?v=9191a1c6",
+      "ms": 231,
+      "kb": 3921
+    },
+    {
+      "n": "SelectionOverlay.jsx",
+      "ms": 228,
+      "kb": 28
+    },
+    {
+      "n": "ObjectNode.jsx",
+      "ms": 226,
+      "kb": 28
+    },
+    {
+      "n": "TextEditorOverlay.jsx",
+      "ms": 221,
+      "kb": 15
+    },
+    {
+      "n": "boardView.js",
+      "ms": 219,
+      "kb": 16
+    },
+    {
+      "n": "actions.js",
+      "ms": 217,
+      "kb": 4
+    }
+  ],
+  "loadCpuProfile": {
+    "totalMs": 2414.3,
+    "byCategoryMs": {
+      "other-library": 1104.5,
+      "konva": 440.1,
+      "browser:(program)": 269,
+      "browser:(idle)": 256.9,
+      "browser:(garbage collector)": 140.3,
+      "browser-internal": 87.7,
+      "yjs": 60.3,
+      "react": 45.7,
+      "zustand": 8.2,
+      "application": 1.7
+    },
+    "topFunctionsMs": [
+      "899.9 ms  other-library: exports.jsxDEV deps/react_jsx-dev-runtime.js?v=9191a1c6:191",
+      "269 ms  browser:(program): (program) :-1",
+      "256.9 ms  browser:(idle): (idle) :-1",
+      "140.3 ms  browser:(garbage collector): (garbage collector) :-1",
+      "48.7 ms  other-library: exports.createElement deps/react-CeEcu50-.js?v=9191a1c6:623",
+      "37.1 ms  konva: (anonymous) deps/react-konva.js?v=9191a1c6:0",
+      "24.1 ms  konva: measureSize deps/react-konva.js?v=9191a1c6:11956",
+      "21.4 ms  konva: setNodeAttr deps/react-konva.js?v=9191a1c6:3283",
+      "20.2 ms  other-library: ReactElement deps/react_jsx-dev-runtime.js?v=9191a1c6:104",
+      "17.8 ms  konva: _getTextWidth deps/react-konva.js?v=9191a1c6:11992",
+      "16.9 ms  browser-internal: run :-1",
+      "16.4 ms  browser-internal: createTask :-1",
+      "14.6 ms  konva: runWithFiberInDEV deps/react-konva.js?v=9191a1c6:18628",
+      "14 ms  konva: accessor deps/react-konva.js?v=9191a1c6:3147"
+    ]
+  },
+  "panNormalView": {
+    "totalMs": 15033.3,
+    "byCategoryMs": {
+      "other-library": 5818.3,
+      "konva": 4099.3,
+      "browser-internal": 2262.7,
+      "browser:(program)": 979.8,
+      "browser:(idle)": 931.4,
+      "browser:(garbage collector)": 802.1,
+      "zustand": 78.1,
+      "react": 61.5
+    },
+    "topFunctionsMs": [
+      "4533.8 ms  other-library: exports.jsxDEV deps/react_jsx-dev-runtime.js?v=9191a1c6:191",
+      "979.8 ms  browser:(program): (program) :-1",
+      "931.4 ms  browser:(idle): (idle) :-1",
+      "802.1 ms  browser:(garbage collector): (garbage collector) :-1",
+      "609.8 ms  other-library: ReactElement deps/react_jsx-dev-runtime.js?v=9191a1c6:104",
+      "560.4 ms  konva: setAttr deps/react-konva.js?v=9191a1c6:2106",
+      "496.5 ms  browser-internal: save :-1",
+      "377.4 ms  konva: measureSize deps/react-konva.js?v=9191a1c6:11956",
+      "252.4 ms  browser-internal: fillText :-1",
+      "248.6 ms  other-library: defineKeyPropWarningGetter deps/react_jsx-dev-runtime.js?v=9191a1c6:88",
+      "208.8 ms  konva: getter deps/react-konva.js?v=9191a1c6:3097",
+      "208.3 ms  browser-internal: arc :-1",
+      "200.5 ms  browser-internal: restore :-1",
+      "183.6 ms  browser-internal: transform :-1"
+    ]
+  },
+  "panZoomedOutAll": {
+    "totalMs": 13348.6,
+    "byCategoryMs": {
+      "other-library": 4288.9,
+      "konva": 3635,
+      "browser-internal": 2026.2,
+      "browser:(idle)": 1401.6,
+      "browser:(program)": 1138.1,
+      "browser:(garbage collector)": 716.7,
+      "zustand": 71.7,
+      "react": 68.8,
+      "yjs": 1.6
+    },
+    "topFunctionsMs": [
+      "3244.9 ms  other-library: exports.jsxDEV deps/react_jsx-dev-runtime.js?v=9191a1c6:191",
+      "1401.6 ms  browser:(idle): (idle) :-1",
+      "1138.1 ms  browser:(program): (program) :-1",
+      "716.7 ms  browser:(garbage collector): (garbage collector) :-1",
+      "555.9 ms  konva: setAttr deps/react-konva.js?v=9191a1c6:2106",
+      "499.1 ms  other-library: ReactElement deps/react_jsx-dev-runtime.js?v=9191a1c6:104",
+      "367.9 ms  browser-internal: fillText :-1",
+      "354.8 ms  browser-internal: save :-1",
+      "293.3 ms  konva: measureSize deps/react-konva.js?v=9191a1c6:11956",
+      "231.5 ms  browser-internal: fill :-1",
+      "219.7 ms  other-library: defineKeyPropWarningGetter deps/react_jsx-dev-runtime.js?v=9191a1c6:88",
+      "199.1 ms  konva: normalizeFontFamily deps/react-konva.js?v=9191a1c6:11706",
+      "161 ms  konva: getter deps/react-konva.js?v=9191a1c6:3097",
+      "160.9 ms  browser-internal: restore :-1"
+    ]
+  }
+}

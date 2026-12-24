@@ -1,0 +1,587 @@
+{
+  "label": "phase9a",
+  "measuredAt": "2026-12-24T10:38:25.826Z",
+  "environment": "headless Microsoft Edge, software rendering, one local machine, MySQL, API and realtime on the same machine",
+  "runs": 3,
+  "sizes": {
+    "200": {
+      "objects": 200,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 547,
+          "min": 541,
+          "max": 737,
+          "runs": [
+            547,
+            541,
+            737
+          ]
+        },
+        "firstPaintMs": {
+          "median": 635,
+          "min": 557,
+          "max": 756,
+          "runs": [
+            635,
+            557,
+            756
+          ]
+        },
+        "interactiveMs": {
+          "median": 644,
+          "min": 567,
+          "max": 765,
+          "runs": [
+            644,
+            567,
+            765
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 481,
+          "min": 473,
+          "max": 486,
+          "runs": [
+            473,
+            481,
+            486
+          ]
+        },
+        "firstPaintMs": {
+          "median": 495,
+          "min": 489,
+          "max": 501,
+          "runs": [
+            489,
+            495,
+            501
+          ]
+        },
+        "interactiveMs": {
+          "median": 505,
+          "min": 499,
+          "max": 510,
+          "runs": [
+            499,
+            505,
+            510
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          41,
+          42,
+          43
+        ],
+        "totalObjects": 223,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.9,
+          "min": 16.9,
+          "max": 16.9,
+          "runs": [
+            16.9,
+            16.9,
+            16.9
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.7,
+          "min": 16.6,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.6
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          223,
+          224,
+          225
+        ],
+        "totalObjects": 223,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.9,
+          "min": 16.9,
+          "max": 17,
+          "runs": [
+            16.9,
+            17,
+            16.9
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 16.9,
+          "min": 16.9,
+          "max": 16.9,
+          "runs": [
+            16.9,
+            16.9,
+            16.9
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 23.8,
+        "min": 23.2,
+        "max": 25.8,
+        "runs": [
+          25.8,
+          23.8,
+          23.2
+        ]
+      }
+    },
+    "1000": {
+      "objects": 1000,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 621,
+          "min": 600,
+          "max": 737,
+          "runs": [
+            600,
+            621,
+            737
+          ]
+        },
+        "firstPaintMs": {
+          "median": 636,
+          "min": 626,
+          "max": 755,
+          "runs": [
+            626,
+            636,
+            755
+          ]
+        },
+        "interactiveMs": {
+          "median": 645,
+          "min": 634,
+          "max": 765,
+          "runs": [
+            634,
+            645,
+            765
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 566,
+          "min": 550,
+          "max": 667,
+          "runs": [
+            550,
+            566,
+            667
+          ]
+        },
+        "firstPaintMs": {
+          "median": 579,
+          "min": 562,
+          "max": 682,
+          "runs": [
+            562,
+            579,
+            682
+          ]
+        },
+        "interactiveMs": {
+          "median": 585,
+          "min": 569,
+          "max": 694,
+          "runs": [
+            569,
+            585,
+            694
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          90,
+          91,
+          92
+        ],
+        "totalObjects": 1051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 19,
+          "runs": [
+            16.7,
+            19,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 17,
+          "min": 16.8,
+          "max": 33.3,
+          "runs": [
+            17,
+            33.3,
+            16.8
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.8,
+          "runs": [
+            16.7,
+            16.7,
+            16.8
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.9,
+          "runs": [
+            16.8,
+            16.9,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.9,
+          "min": 16.7,
+          "max": 16.9,
+          "runs": [
+            16.7,
+            16.9,
+            16.9
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          1051,
+          1052,
+          1053
+        ],
+        "totalObjects": 1051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.9,
+          "runs": [
+            16.8,
+            16.8,
+            16.9
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 17,
+          "min": 16.8,
+          "max": 17.6,
+          "runs": [
+            16.8,
+            17.6,
+            17
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 16.9,
+          "min": 16.8,
+          "max": 33.1,
+          "runs": [
+            16.8,
+            33.1,
+            16.9
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 31.5,
+        "min": 22.7,
+        "max": 33.3,
+        "runs": [
+          31.5,
+          33.3,
+          22.7
+        ]
+      }
+    },
+    "2000": {
+      "objects": 2000,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 663,
+          "min": 628,
+          "max": 710,
+          "runs": [
+            628,
+            710,
+            663
+          ]
+        },
+        "firstPaintMs": {
+          "median": 677,
+          "min": 647,
+          "max": 729,
+          "runs": [
+            647,
+            729,
+            677
+          ]
+        },
+        "interactiveMs": {
+          "median": 683,
+          "min": 656,
+          "max": 738,
+          "runs": [
+            656,
+            738,
+            683
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 513,
+          "min": 502,
+          "max": 514,
+          "runs": [
+            513,
+            514,
+            502
+          ]
+        },
+        "firstPaintMs": {
+          "median": 526,
+          "min": 518,
+          "max": 526,
+          "runs": [
+            526,
+            526,
+            518
+          ]
+        },
+        "interactiveMs": {
+          "median": 532,
+          "min": 528,
+          "max": 535,
+          "runs": [
+            535,
+            532,
+            528
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          90,
+          91,
+          92
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.6,
+          "min": 16.6,
+          "max": 16.6,
+          "runs": [
+            16.6,
+            16.6,
+            16.6
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.9,
+          "runs": [
+            16.9,
+            16.8,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.9,
+          "runs": [
+            16.7,
+            16.9,
+            16.7
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.8,
+          "min": 16.7,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.7
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          2051,
+          2052,
+          2053
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 17.1,
+          "min": 16.9,
+          "max": 17.5,
+          "runs": [
+            17.5,
+            16.9,
+            17.1
+          ]
+        },
+        "panP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 17,
+          "runs": [
+            17,
+            16.8,
+            16.8
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 17.9,
+          "min": 17.9,
+          "max": 21.2,
+          "runs": [
+            21.2,
+            17.9,
+            17.9
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 33.3,
+          "min": 33.3,
+          "max": 33.4,
+          "runs": [
+            33.4,
+            33.3,
+            33.3
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 52.9,
+        "min": 52.8,
+        "max": 58.7,
+        "runs": [
+          58.7,
+          52.8,
+          52.9
+        ]
+      }
+    }
+  }
+}

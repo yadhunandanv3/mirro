@@ -1,0 +1,209 @@
+{
+  "note": "History of the manual real-Gemini smoke runs, newest last. Wording corrected on 2026-12-24: the clients that watched the results are protocol-level test clients (Yjs over WebSocket), not real browsers. No measurement was changed; the run-1 clustering timeout and its unknown cause are preserved as recorded. Four real requests in total (3 + 1).",
+  "runs": [
+    {
+      "mode": "REAL GEMINI",
+      "model": "gemini-3.1-flash-lite",
+      "tests": [
+        {
+          "task": "1 sticky note clustering",
+          "providerRequests": 1,
+          "providerStatus": null,
+          "providerError": "timeout: The AI provider did not answer in time",
+          "responseMs": null,
+          "tokens": null,
+          "loggedOutcome": "timeout",
+          "jobStatus": "failed",
+          "schemaAndSemanticValidation": "not reached or failed (provider_error)",
+          "errorCode": "provider_error",
+          "errorMessage": "The AI provider did not answer in time (gave up after 1 attempts)",
+          "canvasObjectsCreated": 0,
+          "boardObjectsBefore": 6,
+          "boardObjectsAfter": 6
+        },
+        {
+          "task": "2 text-to-diagram",
+          "providerRequests": 1,
+          "providerStatus": 200,
+          "providerError": null,
+          "responseMs": 1136,
+          "tokens": {
+            "promptTokens": 321,
+            "outputTokens": 262
+          },
+          "loggedOutcome": "ok",
+          "jobStatus": "succeeded",
+          "schemaAndSemanticValidation": "passed",
+          "errorCode": null,
+          "errorMessage": null,
+          "canvasObjectsCreated": 8,
+          "boardObjectsBefore": 0,
+          "boardObjectsAfter": 8,
+          "realtimeSync": "a second connected protocol-level client (not a browser) saw all 8 objects",
+          "undo": {
+            "status": 200,
+            "state": "undone",
+            "objectsAfterUndo": 0,
+            "restoredOriginalCount": true
+          },
+          "redo": {
+            "status": 200,
+            "state": "applied",
+            "objectsAfterRedo": 8
+          },
+          "sample": [
+            "ellipse:Client",
+            "rect:API Service",
+            "ellipse:Cache",
+            "ellipse:Database"
+          ]
+        },
+        {
+          "task": "3 board summary",
+          "providerRequests": 1,
+          "providerStatus": 200,
+          "providerError": null,
+          "responseMs": 5585,
+          "tokens": {
+            "promptTokens": 424,
+            "outputTokens": 217
+          },
+          "loggedOutcome": "ok",
+          "jobStatus": "succeeded",
+          "schemaAndSemanticValidation": "passed",
+          "errorCode": null,
+          "errorMessage": null,
+          "canvasObjectsCreated": 11,
+          "boardObjectsBefore": 8,
+          "boardObjectsAfter": 19,
+          "realtimeSync": "a second connected protocol-level client (not a browser) saw all 19 objects",
+          "undo": {
+            "status": 200,
+            "state": "undone",
+            "objectsAfterUndo": 8,
+            "restoredOriginalCount": true
+          },
+          "redo": {
+            "status": 200,
+            "state": "applied",
+            "objectsAfterRedo": 19
+          },
+          "sample": "This session focused on Q3 roadmap planning and recent product updates. The team discussed feature requests, performance benchmarks, and pricing strategy."
+        }
+      ],
+      "providerRequestsUsed": 3,
+      "at": "2026-12-24T04:00:27.441Z"
+    },
+    {
+      "network": {
+        "dnsMs": 32,
+        "addresses": "IPv6,IPv6,IPv6,IPv6,IPv6,IPv6,IPv6,IPv6,IPv4,IPv4,IPv4,IPv4,IPv4,IPv4,IPv4,IPv4",
+        "tlsHandshakeMs": 108
+      },
+      "mode": "REAL GEMINI",
+      "model": "gemini-3.1-flash-lite",
+      "tests": [
+        {
+          "task": "1 sticky note clustering",
+          "providerRequests": 1,
+          "providerStatus": 200,
+          "providerError": null,
+          "responseMs": 1235,
+          "tokens": {
+            "promptTokens": 488,
+            "outputTokens": 304
+          },
+          "loggedOutcome": "ok",
+          "jobStatus": "succeeded",
+          "schemaAndSemanticValidation": "passed",
+          "errorCode": null,
+          "errorMessage": null,
+          "canvasObjectsCreated": 3,
+          "boardObjectsBefore": 6,
+          "boardObjectsAfter": 9,
+          "realtimeSync": "a second connected protocol-level client (not a browser) saw all 9 objects",
+          "clusterVerification": {
+            "themes": [
+              {
+                "label": "New Features",
+                "notes": [
+                  "Add payment integration.",
+                  "Add chatbot support."
+                ]
+              },
+              {
+                "label": "UI/UX Improvements",
+                "notes": [
+                  "Improve button colors.",
+                  "Improve mobile navigation."
+                ]
+              },
+              {
+                "label": "Technical Issues",
+                "notes": [
+                  "Login API returns errors.",
+                  "Database queries are slow."
+                ]
+              }
+            ],
+            "frameCount": 3,
+            "originalIdsAndTextPreserved": true,
+            "everyNoteInAFrame": true,
+            "noInventedObjects": true,
+            "twoProtocolClientsSawFrames": [
+              3,
+              3
+            ],
+            "mysql": {
+              "updateRows": [
+                "client",
+                "client",
+                "client",
+                "client",
+                "client",
+                "client",
+                "ai"
+              ],
+              "operation": {
+                "state": "applied",
+                "cas_version": 1,
+                "created": 3
+              }
+            },
+            "undo": {
+              "status": 200,
+              "state": "undone",
+              "frames": 0,
+              "notesBackWhereTheyWere": true,
+              "clientsSawUndo": true
+            },
+            "redo": {
+              "status": 200,
+              "state": "applied",
+              "frames": 3,
+              "clientsSawRedo": true
+            },
+            "afterReload": {
+              "frames": 3,
+              "notesStillInFrames": true,
+              "operationState": "applied",
+              "newClientSawAll": true
+            },
+            "editable": {
+              "frameRenameStatus": 200,
+              "noteMoveStatus": 200,
+              "frameTextNow": "New Features (edited)"
+            }
+          },
+          "sample": [
+            "New Features",
+            "UI/UX Improvements",
+            "Technical Issues"
+          ]
+        }
+      ],
+      "providerRequestsUsed": 1,
+      "at": "2026-12-24T04:41:34.650Z"
+    }
+  ]
+}

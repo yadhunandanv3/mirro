@@ -1,0 +1,20 @@
+{
+  "name": "@mirro/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Mirro REST API (auth, workspaces, boards, comments, AI intake, evaluation hooks)",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@mirro/shared": "*",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "zod": "^4.6.7"
+  }
+}

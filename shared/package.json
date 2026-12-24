@@ -1,0 +1,29 @@
+{
+  "name": "@mirro/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared constants, roles, errors, Zod contracts, protocol and Node utilities for Mirro",
+  "exports": {
+    ".": "./src/index.js",
+    "./access": "./src/access/index.js",
+    "./auth": "./src/auth/index.js",
+    "./config": "./src/config/index.js",
+    "./db": "./src/db/index.js",
+    "./logger": "./src/logger/index.js",
+    "./protocol": "./src/protocol/index.js",
+    "./roles": "./src/roles/index.js",
+    "./errors": "./src/errors/index.js",
+    "./schemas": "./src/schemas/index.js",
+    "./doc": "./src/doc/index.js",
+    "./ai": "./src/ai/index.js",
+    "./comments": "./src/comments/index.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.27.0",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.7"
+  }
+}

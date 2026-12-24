@@ -1,0 +1,48 @@
+# Render Blueprint (NOT applied: nothing has been deployed). It describes ONE free web service that runs the API, the realtime
+# service and the AI worker as three processes (npm start). Check every field against the current Blueprint reference
+# (https://render.com/docs/blueprint-spec) before using it. Secrets are never stored here: `sync: false` makes Render ask for them.
+services:
+  - type: web
+    name: mirro
+    runtime: node
+    plan: free
+    # devDependencies are needed for the Vite build, so install them even when NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    # The migration runner is idempotent and guarded by an advisory lock; --no-create-db because a hosted user cannot CREATE DATABASE.
+    startCommand: node database/migrate.js --no-create-db && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: AI_PROVIDER
+        value: gemini
+      - key: EVAL_ENABLED
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_SECRET
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false

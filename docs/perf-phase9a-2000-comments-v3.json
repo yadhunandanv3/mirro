@@ -1,0 +1,249 @@
+{
+  "label": "phase9a-2000-comments-v3",
+  "measuredAt": "2026-12-24T12:02:59.436Z",
+  "environment": "headless Microsoft Edge, software rendering, one local machine, MySQL, API and realtime on the same machine",
+  "runs": 3,
+  "sizes": {
+    "2000": {
+      "objects": 2000,
+      "coldLoad": {
+        "documentSyncedMs": {
+          "median": 681,
+          "min": 679,
+          "max": 818,
+          "runs": [
+            818,
+            681,
+            679
+          ]
+        },
+        "firstPaintMs": {
+          "median": 703,
+          "min": 695,
+          "max": 876,
+          "runs": [
+            876,
+            703,
+            695
+          ]
+        },
+        "interactiveMs": {
+          "median": 714,
+          "min": 707,
+          "max": 886,
+          "runs": [
+            886,
+            714,
+            707
+          ]
+        }
+      },
+      "warmLoad": {
+        "documentSyncedMs": {
+          "median": 527,
+          "min": 527,
+          "max": 587,
+          "runs": [
+            587,
+            527,
+            527
+          ]
+        },
+        "firstPaintMs": {
+          "median": 589,
+          "min": 578,
+          "max": 606,
+          "runs": [
+            606,
+            578,
+            589
+          ]
+        },
+        "interactiveMs": {
+          "median": 600,
+          "min": 591,
+          "max": 622,
+          "runs": [
+            622,
+            591,
+            600
+          ]
+        }
+      },
+      "normalViewport": {
+        "mountedObjects": [
+          90,
+          91,
+          92
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "panP95Ms": {
+          "median": 17,
+          "min": 16.9,
+          "max": 17,
+          "runs": [
+            16.9,
+            17,
+            17
+          ]
+        },
+        "dragAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.8,
+          "runs": [
+            16.7,
+            16.7,
+            16.8
+          ]
+        },
+        "dragP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        },
+        "resizeAvgMs": {
+          "median": 16.7,
+          "min": 16.7,
+          "max": 16.7,
+          "runs": [
+            16.7,
+            16.7,
+            16.7
+          ]
+        },
+        "resizeP95Ms": {
+          "median": 16.8,
+          "min": 16.8,
+          "max": 16.8,
+          "runs": [
+            16.8,
+            16.8,
+            16.8
+          ]
+        }
+      },
+      "zoomedOutAll": {
+        "mountedObjects": [
+          2051,
+          2052,
+          2053
+        ],
+        "totalObjects": 2051,
+        "panAvgMs": {
+          "median": 20.2,
+          "min": 17.7,
+          "max": 20.2,
+          "runs": [
+            17.7,
+            20.2,
+            20.2
+          ]
+        },
+        "panP95Ms": {
+          "median": 33.4,
+          "min": 33.1,
+          "max": 33.4,
+          "runs": [
+            33.1,
+            33.4,
+            33.4
+          ]
+        },
+        "zoomAvgMs": {
+          "median": 22.5,
+          "min": 21.5,
+          "max": 22.9,
+          "runs": [
+            22.9,
+            22.5,
+            21.5
+          ]
+        },
+        "zoomP95Ms": {
+          "median": 49.9,
+          "min": 49.9,
+          "max": 49.9,
+          "runs": [
+            49.9,
+            49.9,
+            49.9
+          ]
+        }
+      },
+      "heapMB": {
+        "median": 46.9,
+        "min": 39.5,
+        "max": 52.1,
+        "runs": [
+          52.1,
+          39.5,
+          46.9
+        ]
+      },
+      "comments": {
+        "threadsSeeded": 300,
+        "markersNormalView": [
+          17,
+          17,
+          17
+        ],
+        "markersZoomedOut": [
+          210,
+          210,
+          210
+        ],
+        "panWithPanelOpenAvgMs": {
+          "median": 19.2,
+          "min": 17.3,
+          "max": 19.6,
+          "runs": [
+            19.2,
+            19.6,
+            17.3
+          ]
+        },
+        "panWithPanelOpenP95Ms": {
+          "median": 33.3,
+          "min": 16.8,
+          "max": 33.3,
+          "runs": [
+            33.3,
+            33.3,
+            16.8
+          ]
+        },
+        "idleCanvasClearsIn13s": [
+          0,
+          0,
+          0
+        ],
+        "idleCommentRequestsIn13s": [
+          12,
+          12,
+          9
+        ],
+        "threadsListed": [
+          300,
+          300,
+          300
+        ]
+      }
+    }
+  }
+}

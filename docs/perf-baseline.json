@@ -1,0 +1,126 @@
+{
+  "measuredAt": "2026-12-24T18:01:20.445Z",
+  "browser": "headless Microsoft Edge (software rendering)",
+  "results": [
+    {
+      "objects": 200,
+      "msToObjectsRendered": 744,
+      "msToSaved": 773,
+      "heapMBAfterLoad": 16,
+      "heapMBAfterInteraction": 19.4,
+      "pan": {
+        "durationMs": 2939,
+        "frames": 177,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.9,
+        "maxFrameMs": 17.2,
+        "longTasks": 0
+      },
+      "zoom": {
+        "durationMs": 2051,
+        "frames": 122,
+        "avgFrameMs": 16.8,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 33.2,
+        "longTasks": 0
+      },
+      "dragObject": {
+        "durationMs": 2062,
+        "frames": 124,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17.2,
+        "longTasks": 0
+      },
+      "resizeObject": {
+        "durationMs": 1471,
+        "frames": 89,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17.1,
+        "longTasks": 0
+      },
+      "websocketsCreated": 1
+    },
+    {
+      "objects": 1000,
+      "msToObjectsRendered": 722,
+      "msToSaved": 752,
+      "heapMBAfterLoad": 18.1,
+      "heapMBAfterInteraction": 33.4,
+      "pan": {
+        "durationMs": 3777,
+        "frames": 225,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.9,
+        "maxFrameMs": 33.3,
+        "longTasks": 0
+      },
+      "zoom": {
+        "durationMs": 2624,
+        "frames": 148,
+        "avgFrameMs": 17.7,
+        "p95FrameMs": 32.9,
+        "maxFrameMs": 49.6,
+        "longTasks": 2
+      },
+      "dragObject": {
+        "durationMs": 2620,
+        "frames": 158,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17.3,
+        "longTasks": 0
+      },
+      "resizeObject": {
+        "durationMs": 2241,
+        "frames": 136,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17,
+        "longTasks": 0
+      },
+      "websocketsCreated": 1
+    },
+    {
+      "objects": 2000,
+      "msToObjectsRendered": 847,
+      "msToSaved": 899,
+      "heapMBAfterLoad": 27,
+      "heapMBAfterInteraction": 47.7,
+      "pan": {
+        "durationMs": 5454,
+        "frames": 254,
+        "avgFrameMs": 21.6,
+        "p95FrameMs": 33.4,
+        "maxFrameMs": 50.1,
+        "longTasks": 0
+      },
+      "zoom": {
+        "durationMs": 3306,
+        "frames": 149,
+        "avgFrameMs": 22.1,
+        "p95FrameMs": 49.9,
+        "maxFrameMs": 116.5,
+        "longTasks": 15
+      },
+      "dragObject": {
+        "durationMs": 2743,
+        "frames": 165,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17,
+        "longTasks": 0
+      },
+      "resizeObject": {
+        "durationMs": 2357,
+        "frames": 143,
+        "avgFrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 17.1,
+        "longTasks": 0
+      },
+      "websocketsCreated": 1
+    }
+  ]
+}

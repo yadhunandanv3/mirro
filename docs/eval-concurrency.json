@@ -1,0 +1,92 @@
+{
+  "measuredAt": "2026-12-24T18:28:46.091Z",
+  "note": "Local run: real Express, realtime and MySQL on one machine, rate limiters enabled.",
+  "concurrentCreate": {
+    "requests": 120,
+    "successful": 120,
+    "failed": 0,
+    "rateLimited": 0,
+    "objectsAfter": 120,
+    "uniqueIds": 120,
+    "totalMs": 796,
+    "latency": {
+      "count": 120,
+      "p50Ms": 766.8,
+      "p95Ms": 772.2,
+      "maxMs": 786.2,
+      "avgMs": 767.3
+    },
+    "finalConsistency": "API list == MySQL replay"
+  },
+  "concurrentIndependentPatch": {
+    "requests": 60,
+    "successful": 60,
+    "failed": 0,
+    "objects": 15,
+    "latency": {
+      "count": 60,
+      "p50Ms": 248,
+      "p95Ms": 252.9,
+      "maxMs": 254.8,
+      "avgMs": 248.1
+    },
+    "independentFieldsLost": 0
+  },
+  "conflictingSameFieldPatch": {
+    "requests": 30,
+    "successful": 30,
+    "winnerIsOneOfWrittenValues": true,
+    "allReadersAgree": true,
+    "latency": {
+      "count": 30,
+      "p50Ms": 134.3,
+      "p95Ms": 140,
+      "maxMs": 141.2,
+      "avgMs": 135
+    }
+  },
+  "coldBoard": {
+    "simultaneousHttp": 16,
+    "simultaneousWebSockets": 5,
+    "mysqlLoadsOfTheBoard": 1,
+    "roomsForBoard": 1,
+    "objectsAfter": 8
+  },
+  "restAndWebSocketMixed": {
+    "restRequests": 40,
+    "webSocketObjects": 40,
+    "objectsAfter": 80,
+    "consistent": "REST GET == every WebSocket client == MySQL replay"
+  },
+  "sequentialLatency": {
+    "post": {
+      "count": 25,
+      "p50Ms": 53.8,
+      "p95Ms": 90.3,
+      "maxMs": 110.3,
+      "avgMs": 55.1
+    },
+    "patch": {
+      "count": 25,
+      "p50Ms": 57.3,
+      "p95Ms": 70.7,
+      "maxMs": 151.2,
+      "avgMs": 59.1
+    },
+    "get": {
+      "count": 25,
+      "p50Ms": 8.9,
+      "p95Ms": 14.7,
+      "maxMs": 15.8,
+      "avgMs": 9.8
+    },
+    "note": "POST and PATCH include the MySQL commit"
+  },
+  "validationOverhead": {
+    "boardObjects": 2000,
+    "updates": 300,
+    "directApplyMsPerUpdate": 0.01,
+    "validatedApplyMsPerUpdate": 0.07,
+    "note": "validation copy + validation + live apply, versus live apply only"
+  }
+}
