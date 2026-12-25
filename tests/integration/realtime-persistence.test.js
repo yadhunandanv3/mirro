@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import * as Y from 'yjs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createObject, getObjects, listObjects, objectCount, snapshotJson } from '@mirro/shared/doc';
-import { cleanupTestData, dbAvailable } from '../helpers/api.js';
+import { cleanupTestData, dbAvailable, TEST_DB } from '../helpers/api.js';
 import { TestClient, capturingLogger, countRows, createBoard, createFixture, listSeqs, sleep, snapshotMetas, startRealtime, waitUntil } from '../helpers/realtime.js';
 
 const available = await dbAvailable();
@@ -435,7 +435,7 @@ describe.skipIf(!available)('realtime durable persistence', () => {
 
   it('keeps everything isolated to mirro_test_db and removes only its own rows afterwards', async () => {
     const [[{ name }]] = await base.pool.query('SELECT DATABASE() AS name');
-    expect(name).toBe('mirro_test_db');
+    expect(name).toBe(TEST_DB);
     expect(crypto.randomUUID()).toBeTruthy();
   });
 });

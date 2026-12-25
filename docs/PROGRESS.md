@@ -576,3 +576,12 @@ Auth, workspaces, boards, roles and share links with the browser-session design 
 - [x] New browser check of the screenshot masking against the real share dialog (`screenshot-masking.spec.js`).
 - [x] Local Git repository initialised (`git init -b main`), files staged and verified; secret scan of the staged files: no hits.
 - Verification: `npm test` 741 passed (55 files; two timing-sensitive realtime tests failed once under load and passed alone and in the next full run), `npm run lint` clean, `npm run build` OK, `db:check` OK.
+
+## Phase 9D and 9E: TiDB Cloud validation and final repository preparation (local commit, nothing pushed or deployed)
+- [x] Hosted compatibility check on TiDB Cloud Starter: two real incompatibilities were found and handled without editing any migration: scratch-table collation (a defect of the check) and dependent multi-clause `ALTER TABLE` (migrations 0002, 0005, 0007), which the runner now sends one clause at a time on TiDB (checksums unchanged)
+- [x] Hosted integration validation (owner-run helpers outside the repository): first full run 429 of 440, second full run 453 of 455, focused reruns 160 and 31 (+1 skipped) passed; every failure was diagnosed (test timing, isolation and database-specific assumptions) with local reproductions through `tests/perf/db-latency-proxy.mjs`; no TiDB incompatibility
+- [x] Production changes: pool idle eviction (`DB_POOL_IDLE_TIMEOUT_MS`, default 60 s) after the hosted probe showed a pool without eviction failing its first request after 400 s idle; the migration runner issues `CREATE DATABASE` only when missing; health-probe timeouts of 3 s for the hosted deployment (`render.yaml`)
+- [x] Tooling: `db:compat`, `database/latency-check.js`, `database/ping.js`, `tests/perf/pool-idle-probe.mjs`, `tests/perf/db-latency-proxy.mjs`
+- [x] `render.yaml` and `docs/DEPLOYMENT.md` section 10: exact Render checklist; start command is now `npm start` (migrations applied once by hand with the admin account); region Singapore
+- Verification: 774 local Vitest tests, `test:eval` 10 of 10, lint and build clean. Not run again: the browser suite (121 passed before these changes).
+- **Not verified:** Render (proxy, `wss`, cold start, 512 MB), `mirro_production`, the restricted runtime account, a live Gemini request.

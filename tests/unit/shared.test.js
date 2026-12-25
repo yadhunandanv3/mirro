@@ -66,3 +66,22 @@ describe('logger redaction', () => {
     expect(JSON.parse(lines[0])).toMatchObject({ level: 'info', service: 't', msg: 'hello', n: 1 });
   });
 });
+
+import { createPool, idleSettings } from '../../shared/src/db/index.js';
+describe('database pool options', () => {
+  it('turns idle eviction on for pools of two or more connections, and leaves a pool of one alone', () => {
+    expect(idleSettings(3)).toEqual({ maxIdle: 2, idleTimeout: 60_000 });
+    expect(idleSettings(20, 30_000)).toEqual({ maxIdle: 19, idleTimeout: 30_000 });
+    expect(idleSettings(2)).toEqual({ maxIdle: 1, idleTimeout: 60_000 });
+    expect(idleSettings(1)).toEqual({});
+    expect(idleSettings(3, 0)).toEqual({});
+  });
+  it('the created pool really has eviction active in the installed mysql2 (maxIdle below the limit)', async () => {
+    const pool = createPool({ host: '127.0.0.1', port: 1, user: 'x', password: 'x', database: 'x', poolSize: 3 });
+    expect(pool.pool.config.connectionLimit).toBe(3);
+    expect(pool.pool.config.maxIdle).toBe(2);
+    expect(pool.pool.config.idleTimeout).toBe(60_000);
+    expect(pool.pool._removeIdleTimeoutConnectionsTimer).toBeTruthy(); // mysql2 starts its eviction timer only when maxIdle < connectionLimit
+    await pool.end();
+  });
+});

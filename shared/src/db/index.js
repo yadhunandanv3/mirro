@@ -1,5 +1,17 @@
 import mysql from 'mysql2/promise';
 
+/**
+ * Idle-connection policy of the pool. mysql2 only evicts idle connections when `maxIdle` is BELOW `connectionLimit` (its default `maxIdle`
+ * equals the limit, so `idleTimeout` never runs); then, once a second, it closes every free connection that has been idle longer than
+ * `idleTimeout` and any free connection beyond `maxIdle`. We keep one connection fewer than the limit as "idle capacity", so a quiet pool
+ * hands out freshly opened connections instead of ones a hosted database may have closed or silently dropped meanwhile.
+ * A pool of size 1 cannot evict this way and is left alone. `idleTimeoutMs` 0 disables eviction.
+ */
+export function idleSettings(poolSize, idleTimeoutMs = 60_000) {
+  if (!idleTimeoutMs || poolSize < 2) return {};
+  return { maxIdle: poolSize - 1, idleTimeout: idleTimeoutMs };
+}
+
 /** Create a mysql2 pool from the normalised settings returned by getDbConfig(). */
 export function createPool(db) {
   const pool = mysql.createPool({
@@ -15,6 +27,7 @@ export function createPool(db) {
     queueLimit: 0,
     connectTimeout: 5000,
     charset: 'utf8mb4',
+    ...idleSettings(db.poolSize, db.poolIdleTimeoutMs),
     timezone: 'Z',
     supportBigNumbers: true,
   });

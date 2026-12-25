@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import * as Y from 'yjs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createObject, getObjects, listObjects, patchObject, snapshotJson, updateText } from '@mirro/shared/doc';
+import { loadBoardState } from '../../realtime/src/persistence/loader.js';
 import { cleanupTestData, dbAvailable } from '../helpers/api.js';
 import { TestClient, countRows, createBoard, createFixture, internalCall, sleep, startRealtime, waitUntil } from '../helpers/realtime.js';
 
@@ -268,19 +269,68 @@ describe.skipIf(!available)('internal board gateway', () => {
     });
 
     it('simultaneous cold access through the gateway and WebSockets loads the board once and uses one document', async () => {
-      const board = await createBoard(rt.pool, fx);
-      const loadsBefore = rt.registry.stats.loads;
+      // A dedicated server with a long idle time and a load log per board. The shared server unloads a room that has no connection 300 ms after
+      // it was created (harness setting); with a database that needs several hundred ms to authenticate a WebSocket, the room could then be
+      // unloaded and loaded AGAIN between the first REST request and the late browsers, which is a different property (see the next test).
+      // The counter is per board, so loads of unrelated boards can never be counted.
+      const loadLog = [];
+      const own = await startRealtime({
+        env: { REALTIME_ROOM_IDLE_MS: '60000' },
+        loadFn: async (db, boardId, log) => {
+          loadLog.push({ boardId, at: Date.now() });
+          return loadBoardState(db, boardId, log);
+        },
+      });
+      servers.push(own);
+      const board = await createBoard(own.pool, fx);
       const [a, b, c, ...calls] = await Promise.all([
-        join('editor', board),
-        join('viewer', board),
-        join('owner', board),
-        ...Array.from({ length: 5 }, (_, i) => internalCall(rt, 'POST', objectsUrl(board), { actor: as('owner'), body: { type: 'sticky', text: `rest${i}` } })),
+        join('editor', board, own),
+        join('viewer', board, own),
+        join('owner', board, own),
+        ...Array.from({ length: 5 }, (_, i) => internalCall(own, 'POST', objectsUrl(board), { actor: as('owner'), body: { type: 'sticky', text: `rest${i}` } })),
       ]);
       expect(calls.every((r) => r.status === 201)).toBe(true);
-      expect(rt.registry.stats.loads).toBe(loadsBefore + 1);
+      expect(loadLog.filter((l) => l.boardId === board), `loads: ${JSON.stringify(loadLog.map((l) => [l.boardId.slice(0, 8), l.at - loadLog[0].at]))}`).toHaveLength(1);
+      expect(own.registry.rooms.size).toBe(1); // one authoritative room for the board
       await waitUntil(() => [a, b, c].every((x) => getObjects(x.doc).size === 5), { label: 'five objects on every browser' });
       expect(snapshotJson(a.doc)).toBe(snapshotJson(b.doc));
       expect(snapshotJson(a.doc)).toBe(snapshotJson(c.doc));
+    });
+
+    it('a room with no connection is unloaded after its idle time and the next arrival loads the board again: one document at a time, no acknowledged edit lost', async () => {
+      const loadLog = [];
+      const own = await startRealtime({
+        env: { REALTIME_ROOM_IDLE_MS: '150' },
+        loadFn: async (db, boardId, log) => {
+          loadLog.push(boardId);
+          return loadBoardState(db, boardId, log);
+        },
+      });
+      servers.push(own);
+      const board = await createBoard(own.pool, fx);
+      const first = await internalCall(own, 'POST', objectsUrl(board), { actor: as('owner'), body: { type: 'sticky', text: 'acknowledged before the unload' } });
+      expect(first.status).toBe(201); // answered only after the MySQL commit
+      await waitUntil(() => own.registry.get(board) === undefined, { label: 'the idle room to be unloaded' });
+      expect(own.registry.rooms.size).toBe(0);
+      // two late arrivals at once (a browser and a REST call) after the unload. With a 150 ms idle time and a database that needs a while to
+      // authenticate the browser, the room these arrivals create can itself be unloaded before the browser is in, so the board may be loaded
+      // two or three times IN A ROW. What must never happen: two rooms for the board at the same moment, or a lost acknowledged edit.
+      let maxRooms = 0;
+      const watcher = setInterval(() => (maxRooms = Math.max(maxRooms, own.registry.rooms.size)), 5);
+      let late;
+      let second;
+      try {
+        [late, second] = await Promise.all([join('editor', board, own), internalCall(own, 'POST', objectsUrl(board), { actor: as('owner'), body: { type: 'sticky', text: 'after the unload' } })]);
+      } finally {
+        clearInterval(watcher);
+      }
+      expect(second.status).toBe(201);
+      expect(loadLog.filter((id) => id === board).length).toBeGreaterThanOrEqual(2); // the first load plus at least one after the unload
+      expect(maxRooms).toBeLessThanOrEqual(1); // never two authoritative rooms (hence documents) for the board at once
+      await waitUntil(() => getObjects(late.doc).size === 2, { label: 'both objects on the late browser' });
+      expect(listObjects(late.doc).map((o) => o.text).sort()).toEqual(['acknowledged before the unload', 'after the unload']);
+      const rows = await docFromRows(board);
+      expect(getObjects(rows).size).toBe(2); // and MySQL holds both
     });
 
     it('keeps gateway edits of one board out of every other board', async () => {

@@ -13,7 +13,29 @@ import { parseServerConfig } from '../../server/src/config.js';
  * SAFETY: every write goes to the dedicated database "mirro_test_db". The helpers refuse to run against any other
  * database name, only ever delete rows belonging to users whose email ends in @test.mirro.invalid, and never drop anything.
  */
-export const TEST_DB = 'mirro_test_db';
+/**
+ * The test database. Always `mirro_test_db` unless MIRRO_REMOTE_TEST_DB names the ONE isolated hosted test database that exists for this
+ * purpose (Phase 9D). Only names on REMOTE_TEST_DATABASES are accepted (never mirro_db, mirro_production or anything else), and only
+ * together with a non-loopback host and DB_SSL=true with certificate verification.
+ */
+export const REMOTE_TEST_DATABASES = Object.freeze(['mirro_compat_v2']);
+export function resolveTestDbName(env = process.env) {
+  const name = env.MIRRO_REMOTE_TEST_DB;
+  if (!name) return 'mirro_test_db';
+  if (!REMOTE_TEST_DATABASES.includes(name)) throw new Error(`MIRRO_REMOTE_TEST_DB "${name}" is not an allowed remote test database (allowed: ${REMOTE_TEST_DATABASES.join(', ')})`);
+  const host = String(env.DB_HOST ?? '').toLowerCase();
+  if (!host || host === 'localhost' || host === '::1' || host.startsWith('127.')) throw new Error('MIRRO_REMOTE_TEST_DB needs a remote DB_HOST');
+  if (!['true', '1'].includes(String(env.DB_SSL).toLowerCase()) || String(env.DB_SSL_REJECT_UNAUTHORIZED).toLowerCase() === 'false') throw new Error('MIRRO_REMOTE_TEST_DB needs DB_SSL=true with certificate verification');
+  return name;
+}
+export const TEST_DB = resolveTestDbName();
+/** True when the suites run against the hosted test database (round trips cost about 50 ms there instead of well under 1 ms). */
+export const REMOTE_TEST = TEST_DB !== 'mirro_test_db' || process.env.MIRRO_TEST_SLOW_DB === '1'; // MIRRO_TEST_SLOW_DB=1: local MySQL behind tests/perf/db-latency-proxy.mjs
+/**
+ * Scales a per-test timeout ONLY for the hosted test database, for tests whose work is a long chain of sequential database round trips
+ * (the number of round trips is fixed by the test, so the budget scales with the measured latency). Local limits are unchanged.
+ */
+export const remoteTimeout = (ms, factor = 5) => (REMOTE_TEST ? ms * factor : ms);
 export const TEST_EMAIL_DOMAIN = 'test.mirro.invalid';
 export const TEST_SECRET = 'unit-test-secret-'.padEnd(48, 'x');
 

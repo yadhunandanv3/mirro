@@ -27,6 +27,14 @@ describe.skipIf(!available)('AI pipeline (worker engine + realtime, deterministi
     await worker?.engine.stop();
     worker = null;
     await Promise.all(clients.splice(0).map((c) => c.close()));
+    // A test that claims a job by hand (for example "two workers racing") leaves it `running` with a short lease. With a slow database that lease
+    // expires during a LATER test, whose reap() then also requeues it ("requeued: 2"). Close such leftovers here, scoped to THIS file's own fixture
+    // boards only (never other rows of ai_jobs, ai_operations or ai_usage_log).
+    await rt.pool.query(
+      `UPDATE ai_jobs SET status = 'canceled', stage = 'canceled', active_board_id = NULL, locked_by = NULL, lease_expires_at = NULL, finished_at = UTC_TIMESTAMP(3)
+        WHERE status IN ('running', 'applying') AND board_id IN (SELECT id FROM boards WHERE workspace_id = ?)`,
+      [fx.workspaceId],
+    );
   });
   afterAll(async () => {
     await rt.stop();

@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createObject, getObjects, snapshotJson } from '@mirro/shared/doc';
 import { LoadError, loadBoardState } from '../../realtime/src/persistence/loader.js';
-import { cleanupTestData, dbAvailable } from '../helpers/api.js';
+import { cleanupTestData, dbAvailable, remoteTimeout } from '../helpers/api.js';
 import { TestClient, createBoard, createFixture, listSeqs, sleep, snapshotMetas, startRealtime, waitUntil } from '../helpers/realtime.js';
 
 const available = await dbAvailable();
@@ -261,6 +261,6 @@ describe.skipIf(!available)('snapshot compaction (Phase 7A)', () => {
       const list = await versions(rt.pool, board);
       expect(list).toHaveLength(20);
       expect(list.map((v) => v.base_seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 4)); // 1..3 were pruned
-    });
+    }, remoteTimeout(20_000));
   });
 });

@@ -87,6 +87,9 @@ describe.skipIf(!available)('MirroProvider against the real realtime service', (
     await Promise.all([synced(a.provider), synced(b.provider)]);
     const id = createObject(a.doc, { type: 'rect', x: 1, y: 2 }, { origin: localOrigin('create') });
     await waitUntil(() => getObjects(b.doc).has(id), { label: 'b receives the rectangle' });
+    // b receives the update as soon as the server has applied it, which is BEFORE the MySQL commit. Wait until a's create is acknowledged
+    // (committed), then take the baseline, so a slow commit can never land between the baseline and the final count.
+    await saved(a.provider);
     await sleep(150);
     expect(b.provider.getStatus().pending).toBe(0); // applying a remote update did not create outbox entries
     expect((await b.outbox.list()).length).toBe(0);

@@ -150,16 +150,21 @@ curl -s -X POST http://localhost:5000/api/eval/session
 `npm run test:eval` exercises all four hooks, all four roles, all six types and a concurrent burst.
 
 ## Testing
-Results of the most recent full run on the author's machine (Windows 11, Node 22):
+Results on the author's machine (Windows 11, Node 22). **Local** and **hosted-database** runs are different things and are kept apart; nothing here is a deployment result.
 
-| Suite | Result |
-|---|---|
-| `npm test` (Vitest, 55 files) | 741 passed |
-| Browser suite through the single public port (`E2E_PROXY=1`) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
-| `npm run test:eval` | 10 of 10 |
-| `npm run lint`, `npm run build` | clean |
+| Where | Suite | Result |
+|---|---|---|
+| Local MySQL | `npm test` (Vitest, 59 files) | 774 passed |
+| Local MySQL | Browser suite through the single public port (`E2E_PROXY=1`, run on 2026-12-24, before the database-pool and test-isolation changes) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
+| Local | `npm run test:eval`, `npm run lint`, `npm run build` | 10 of 10, clean, clean |
+| Hosted TiDB Cloud Starter (isolated test database) | Compatibility check `npm run db:compat` | 16 passed, 1 expected warning, 0 failed; all 7 migrations and 17 tables verified |
+| Hosted TiDB | First full `tests/integration` run (before the fixes) | 429 of 440 passed, 11 failed in 8 files (all diagnosed: test timing and isolation, no TiDB incompatibility) |
+| Hosted TiDB | Focused rerun of those 8 files after the fixes | 160 passed, 0 failed |
+| Hosted TiDB | Second full run, files one after another | 453 of 455 passed (30 of 32 files); 2 failures diagnosed |
+| Hosted TiDB | Focused rerun of those 2 files after the fixes | 31 passed, 1 MySQL-only test skipped, 0 failed |
+| Hosted TiDB | Application pool after 400 s idle (`tests/perf/pool-idle-probe.mjs`) | the production pool recovered (query, transaction, binary write, API request, no leaks, clean shutdown) in two runs |
 
-Earlier full browser runs included one timing-related failure that passed when rerun alone (documented in [`docs/PROGRESS.md`](docs/PROGRESS.md)). Automated tests never call Gemini.
+The complete hosted suite has **not** passed in a single run: each full run had failures, which were diagnosed, fixed and rerun as the focused sets above. The browser suite was not run against a hosted database. Earlier full browser runs included one timing-related failure that passed when rerun alone ([`docs/PROGRESS.md`](docs/PROGRESS.md)). Automated tests never call Gemini. Details and the evidence for every hosted failure: [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) section 9.
 
 ## Performance
 Measured on one development machine with a production build in headless Edge using software rendering. These are **local figures, not a prediction for any host**; the method and raw data are in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) and `docs/perf-*.json`.
@@ -184,7 +189,7 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 
 ## Known limitations
 * Not implemented: PNG/SVG/PDF export, templates, voice to sticky notes, AI design critique through comments, multi-instance realtime scaling.
-* Not deployed. Hosted behaviour (TLS, a hosted MySQL such as TiDB, free-host cold starts, 512 MB memory) is **unverified**; `docs/DEPLOYMENT.md` lists what to check.
+* Not deployed. The hosted-database layer (TiDB Cloud Starter: TLS, migrations, pool behaviour, the integration suites) was validated on an isolated test database; what is still unverified is Render itself (its proxy, `wss`, cold starts, 512 MB memory) and the production database. `docs/DEPLOYMENT.md` has the checklist.
 * One realtime process per deployment (single writer per board); no horizontal scaling.
 * Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
 * "10 or more concurrent editors" is verified with 12 WebSocket clients and 6 real browsers, not with 10 browsers.

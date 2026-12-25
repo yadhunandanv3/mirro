@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
+import { planSteps, stepAlreadyApplied } from './sqlSplit.js';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
 const FILE_PATTERN = /^(\d{4})_([a-z0-9_]+)\.sql$/;
@@ -80,15 +81,19 @@ function connectionOptions(db) {
  * - Records each applied file in schema_migrations with its checksum.
  * - Refuses to continue if an already-applied file has been edited.
  * - Uses a MySQL advisory lock so two runners cannot race.
+ * - `splitAlter`: true, false or 'auto' (default: on when the server identifies itself as TiDB). When on, a multi-clause ALTER TABLE is sent
+ *   one clause at a time (same order, same final schema; TiDB refuses clauses that use a column added in the same statement) and a clause
+ *   whose column or index already exists is skipped, so an interrupted run can be repeated. Migration files and checksums are untouched.
  */
-export async function runMigrations({ db, log = () => {}, createDatabase = true, dir = MIGRATIONS_DIR }) {
+export async function runMigrations({ db, log = () => {}, createDatabase = true, dir = MIGRATIONS_DIR, splitAlter = 'auto' }) {
   assertSafeDatabaseName(db.database);
   const files = await loadMigrationFiles(dir);
   const conn = await mysql.createConnection(connectionOptions(db));
   const result = { applied: [], skipped: [], total: files.length };
   let locked = false;
   try {
-    if (createDatabase) {
+    const [existing] = await conn.query('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [db.database]);
+    if (createDatabase && existing.length === 0) {
       await conn.query(
         `CREATE DATABASE IF NOT EXISTS \`${db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
       );
@@ -107,6 +112,11 @@ export async function runMigrations({ db, log = () => {}, createDatabase = true,
       PRIMARY KEY (version)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
+    const [[ver]] = await conn.query('SELECT VERSION() AS v');
+    const split = splitAlter === 'auto' ? /tidb/i.test(String(ver.v)) : Boolean(splitAlter);
+    result.splitAlter = split;
+    if (split) log('mode   statement-by-statement ALTER TABLE (TiDB-compatible)');
+
     const [rows] = await conn.query('SELECT version, name, checksum FROM schema_migrations ORDER BY version');
     const applied = new Map(rows.map((r) => [Number(r.version), r]));
 
@@ -123,7 +133,14 @@ export async function runMigrations({ db, log = () => {}, createDatabase = true,
         continue;
       }
       log(`apply  ${file.file}`);
-      await conn.query(file.sql);
+      if (split) {
+        for (const step of planSteps(file.sql, { splitAlter: true })) {
+          if (await stepAlreadyApplied(conn, step)) continue;
+          await conn.query(step.sql);
+        }
+      } else {
+        await conn.query(file.sql);
+      }
       await conn.query('INSERT INTO schema_migrations (version, name, checksum) VALUES (?, ?, ?)', [
         file.version,
         file.name,

@@ -4,6 +4,9 @@
  *   npm run db:compat                       # uses DB_* from the environment / .env
  *   npm run db:compat -- --json             # machine readable report
  *   npm run db:compat -- --skip-migrations  # do not apply Mirro's migrations
+ *   npm run db:compat -- --expect-db=NAME   # refuse to run unless DB_NAME is exactly NAME (checked before connecting and again after)
+ *   npm run db:compat -- --dry-run          # validate the configuration and guards only; never connects
+ *   npm run db:compat -- --remote-only      # refuse a loopback / localhost host (for hosted candidates)
  *
  * It checks only what Mirro really uses: a verified TLS connection, the selected database, version and limits, a 5 MiB binary round
  * trip, a real Yjs document in LONGBLOB, commit and rollback, row-lock blocking between connections, GET_LOCK exclusion, JSON,
@@ -20,6 +23,7 @@ import * as Y from 'yjs';
 import { baseShape, buildEnvSchema, dbShape, ConfigError, formatConfigError, getDbConfig, loadRootEnv, parseConfig } from '@mirro/shared/config';
 import { createObject, listObjects, snapshotJson } from '@mirro/shared/doc';
 import { getMigrationStatus, runMigrations } from './lib/runner.js';
+import { planSteps, stepAlreadyApplied } from './lib/sqlSplit.js';
 
 const args = new Set(process.argv.slice(2));
 const asJson = args.has('--json');
@@ -57,7 +61,17 @@ if (db.database === 'mirro_db') {
   console.error('Refusing to run against mirro_db (the application database). Use a dedicated candidate database.');
   process.exit(1);
 }
-const isLoopback = ['127.0.0.1', 'localhost', '::1'].includes(db.host);
+const isLoopback = ['127.0.0.1', 'localhost', '::1', '0.0.0.0'].includes(String(db.host).toLowerCase()) || /^127\./.test(db.host);
+const expectArg = process.argv.find((a) => a.startsWith('--expect-db='));
+const expectDb = expectArg ? expectArg.slice('--expect-db='.length) : null;
+if (expectDb && db.database !== expectDb) {
+  console.error(`Refusing to run: DB_NAME is "${db.database}" but --expect-db requires "${expectDb}".`);
+  process.exit(1);
+}
+if (args.has('--remote-only') && isLoopback) {
+  console.error('Refusing to run: --remote-only was given but the database host is a loopback address.');
+  process.exit(1);
+}
 const RUN = crypto.randomBytes(3).toString('hex');
 const P = `mirro_compat_${RUN}_`;
 const t = (n) => `\`${P}${n}\``;
@@ -86,7 +100,17 @@ const errnoOf = async (promise) => {
   }
 };
 
-if (!asJson) console.log(`Mirro hosted-database compatibility check (database "${db.database}", scratch prefix ${P})`);
+if (!asJson) {
+  // The host is shown only as its last two labels; no user name, password or connection string is ever printed.
+  const hostHint = isLoopback ? 'loopback' : `...${String(db.host).split('.').slice(-2).join('.')}`;
+  console.log(`Mirro hosted-database compatibility check (database "${db.database}", port ${db.port}, host ${hostHint}, TLS ${db.ssl ? (db.ssl.rejectUnauthorized === false ? 'ON WITHOUT VERIFICATION' : 'verified') : 'off'}, scratch prefix ${P})`);
+}
+
+if (args.has('--dry-run')) {
+  // Validates the configuration and the target guards above, then stops: no connection is opened and nothing is written.
+  if (!asJson) console.log('Dry run: the configuration and target guards passed; no connection was attempted.');
+  process.exit(0);
+}
 
 const conns = [];
 const track = async () => {
@@ -98,6 +122,7 @@ const track = async () => {
 
 let a;
 let b;
+let aborted = false; // set when the connected database is not the expected one: nothing is created or written
 const created = [];
 try {
   await step('connect', async () => {
@@ -124,12 +149,16 @@ try {
   let isTidb = false;
   await step('selected database and server identity', async () => {
     const [[row]] = await a.query('SELECT DATABASE() AS db, VERSION() AS version, @@version_comment AS comment');
-    if (row.db !== db.database) throw new Error(`selected database is "${row.db}", expected "${db.database}"`);
+    if (row.db !== db.database) {
+      aborted = true;
+      throw new Error(`selected database is "${row.db}", expected "${db.database}"`);
+    }
     isTidb = /tidb/i.test(`${row.version} ${row.comment}`);
     const major = Number.parseInt(String(row.version).replace(/^5\.7\.25-TiDB-v/i, '8.'), 10);
     return `${isTidb ? 'TiDB-compatible' : 'MySQL'} ${row.version}${major < 8 && !isTidb ? ' (older than 8.0!)' : ''}`;
   });
 
+  if (aborted) throw new Error('connected database differs from the configured one; aborting before any write');
   await step('limits and defaults', async () => {
     const want = ['max_allowed_packet', 'max_connections', 'character_set_server', 'collation_server', 'sql_mode', 'transaction_isolation', 'time_zone', 'innodb_lock_wait_timeout'];
     const [rows] = await a.query('SHOW VARIABLES WHERE Variable_name IN (?)', [want]);
@@ -150,7 +179,7 @@ try {
     created.push('parent');
     await q(`CREATE TABLE ${t('child')} (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, parent_id CHAR(36) NOT NULL, slot CHAR(36) NULL, kind ENUM('a','b') NOT NULL DEFAULT 'a', doc JSON NULL, at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), upd DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3), PRIMARY KEY (id), UNIQUE KEY uq_slot (slot), CONSTRAINT fk_child_parent FOREIGN KEY (parent_id) REFERENCES ${t('parent')} (id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     created.push('child');
-    await q(`CREATE TABLE ${t('restrict_child')} (id CHAR(36) NOT NULL, parent_id CHAR(36) NOT NULL, PRIMARY KEY (id), CONSTRAINT fk_rc_parent FOREIGN KEY (parent_id) REFERENCES ${t('parent')} (id) ON DELETE RESTRICT) ENGINE=InnoDB`);
+    await q(`CREATE TABLE ${t('restrict_child')} (id CHAR(36) NOT NULL, parent_id CHAR(36) NOT NULL, PRIMARY KEY (id), CONSTRAINT fk_rc_parent FOREIGN KEY (parent_id) REFERENCES ${t('parent')} (id) ON DELETE RESTRICT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     created.push('restrict_child');
     await q(`CREATE TABLE ${t('blob')} (id INT NOT NULL, seq BIGINT UNSIGNED NOT NULL, data LONGBLOB NOT NULL, PRIMARY KEY (id, seq)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
     created.push('blob');
@@ -289,6 +318,31 @@ try {
     if (new Date(after.upd).getTime() <= new Date(row.upd).getTime()) throw new Error('ON UPDATE CURRENT_TIMESTAMP(3) did not change the value');
   });
 
+  // ---- the ALTER TABLE shape that migrations 0002, 0005 and 0007 use ----
+  await step('dependent multi-clause ALTER TABLE: one statement is informational, statement-by-statement (what the runner uses on TiDB) must work', async () => {
+    await a.query(`CREATE TABLE ${t('alt')} (id INT NOT NULL, base INT NULL, PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    created.push('alt');
+    const one = `ALTER TABLE ${t('alt')} ADD COLUMN c1 INT NULL AFTER base, ADD COLUMN c2 INT NULL AFTER c1, ADD KEY k_c1 (c1), ADD UNIQUE KEY u_c1c2 (c1, c2)`;
+    const oneErr = await errnoOf(a.query(one));
+    if (oneErr === null) await a.query(`ALTER TABLE ${t('alt')} DROP INDEX u_c1c2, DROP INDEX k_c1, DROP COLUMN c2, DROP COLUMN c1`);
+    // the exact statements the runner would send
+    const steps = planSteps(one, { splitAlter: true });
+    for (const s of steps) {
+      if (await stepAlreadyApplied(a, s)) continue;
+      await a.query(s.sql);
+    }
+    const [cols] = await a.query(`SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`, [`${P}alt`]);
+    const [idx] = await a.query(`SELECT DISTINCT INDEX_NAME AS i FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, [`${P}alt`]);
+    const names = cols.map((r) => r.c).join(',');
+    const indexes = idx.map((r) => r.i).sort().join(',');
+    if (names !== 'id,base,c1,c2') throw new Error(`columns after the statement-by-statement form: ${names}`);
+    if (indexes !== 'PRIMARY,k_c1,u_c1c2') throw new Error(`indexes after the statement-by-statement form: ${indexes}`);
+    // resuming must be harmless
+    for (const s of steps) if (!(await stepAlreadyApplied(a, s))) throw new Error('a completed step is not recognised as already applied');
+    if (oneErr !== null) return { status: 'WARN', detail: `a single multi-clause statement is refused here (error ${oneErr}); the runner therefore sends the clauses one at a time, which works (${steps.length} steps, columns and indexes correct)` };
+    return `both forms work; the runner uses statement-by-statement on TiDB only (${steps.length} steps)`;
+  });
+
   // ---- Mirro's migrations ----
   if (args.has('--skip-migrations')) record('Mirro migrations (0001..0007)', 'SKIP', '--skip-migrations given');
   else {
@@ -303,7 +357,7 @@ try {
       const r = await runMigrations({ db, createDatabase: false });
       const after = await getMigrationStatus({ db });
       if (after.pending.length || after.missingTables.length) throw new Error(`after migrating: pending ${after.pending.join(',') || 'none'}, missing tables ${after.missingTables.join(',') || 'none'}`);
-      return `applied ${r.applied.length} files, ${after.tables.filter((n) => !n.startsWith(P)).length} Mirro tables present (multi-column ALTER TABLE statements in 0002, 0004-0007 were accepted)`;
+      return `applied ${r.applied.length} files (${r.splitAlter ? 'ALTER TABLE sent clause by clause' : 'files sent whole'}), ${after.tables.filter((n) => !n.startsWith(P)).length} Mirro tables present`;
     });
   }
 } catch (err) {

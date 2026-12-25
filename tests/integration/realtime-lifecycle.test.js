@@ -135,11 +135,14 @@ describe.skipIf(!available)('realtime connection lifecycle and robustness', () =
       await on.pool.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, 'editor')", [fx.workspaceId, evalId]);
       const mint = (ttl) => signAccessToken({ secret: TEST_SECRET, userId: evalId, kind: 'eval', ttlSeconds: ttl });
 
+      // Each socket is opened right before it authenticates: the 400 ms authentication timer of this harness starts when the socket connects, so
+      // a second socket left waiting while the first one authenticates (several database round trips) would be closed with 4408 by design.
       const letExpire = await TestClient.open(on.url);
-      const extended = await TestClient.open(on.url);
-      clients.push(letExpire, extended);
+      clients.push(letExpire);
       // 3 s, not 1 s: JWT expiry has whole-second resolution, so a 1 s token can already be expired when it is presented
       await letExpire.authenticate(mint(3), fx.boardId);
+      const extended = await TestClient.open(on.url);
+      clients.push(extended);
       await extended.authenticate(mint(3), fx.boardId);
       await extended.sync();
       extended.sendJson({ t: 'reauth', token: mint(600) });

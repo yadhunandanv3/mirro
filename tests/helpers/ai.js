@@ -81,12 +81,21 @@ export async function waitDone(rt, id, timeout = 10000) {
  */
 export const AI_LOCK_WAIT_MS = 620_000;
 
-export async function lockAiTests(pool) {
+export async function lockAiTests(pool, { waitMs = 600_000, sliceSeconds = 10 } = {}) {
   const conn = await pool.getConnection();
-  const [[row]] = await conn.query("SELECT GET_LOCK('mirro_ai_tests', 600) AS got");
-  if (row.got !== 1) {
+  // Wait in short slices instead of one 600 s GET_LOCK: a hosted database sits behind a load balancer that silently drops a connection
+  // after minutes without traffic, and a single long wait would look exactly like that (and could not be diagnosed). Each slice is a real
+  // round trip, and the wait is still bounded by `waitMs`.
+  const deadline = Date.now() + waitMs;
+  try {
+    for (;;) {
+      const [[row]] = await conn.query("SELECT GET_LOCK('mirro_ai_tests', ?) AS got", [sliceSeconds]);
+      if (Number(row.got) === 1) break;
+      if (Date.now() > deadline) throw new Error(`could not get the AI test lock within ${Math.round(waitMs / 1000)} s (another test file holds it)`);
+    }
+  } catch (err) {
     conn.release();
-    throw new Error('could not get the AI test lock');
+    throw err;
   }
   return async () => {
     await conn.query("SELECT RELEASE_LOCK('mirro_ai_tests')").catch(() => {});

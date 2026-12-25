@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createObject, getObjects, listObjects, snapshotJson, validateObjectMap, touchedObjectIds } from '@mirro/shared/doc';
 import { loadBoardState } from '../../realtime/src/persistence/loader.js';
-import { cleanupEvalSessions, cleanupTestData, dbAvailable, startApi } from '../helpers/api.js';
+import { REMOTE_TEST, cleanupEvalSessions, cleanupTestData, dbAvailable, remoteTimeout, startApi } from '../helpers/api.js';
 import { TestClient, startRealtime, waitUntil } from '../helpers/realtime.js';
 
 const available = await dbAvailable();
@@ -54,7 +54,13 @@ describe.skipIf(!available)('evaluation API under concurrency', () => {
   });
   afterAll(async () => {
     fs.mkdirSync('docs', { recursive: true });
-    fs.writeFileSync('docs/eval-concurrency.json', JSON.stringify({ measuredAt: new Date().toISOString(), note: 'Local run: real Express, realtime and MySQL on one machine, rate limiters enabled.', ...metrics }, null, 2));
+    // The hosted-database run (Phase 9D) records its latency distributions in its own file and never overwrites the local measurements;
+    // a run through the local latency proxy (MIRRO_TEST_SLOW_DB=1) is a simulation and is not recorded at all.
+    const hosted = Boolean(process.env.MIRRO_REMOTE_TEST_DB);
+    const simulated = !hosted && REMOTE_TEST;
+    const target = hosted ? 'docs/eval-concurrency-hosted-db.json' : 'docs/eval-concurrency.json';
+    const note = hosted ? 'Real Express and realtime on one machine, hosted MySQL-compatible test database over TLS (about 50 ms round trip), rate limiters enabled.' : 'Local run: real Express, realtime and MySQL on one machine, rate limiters enabled.';
+    if (!simulated) fs.writeFileSync(target, JSON.stringify({ measuredAt: new Date().toISOString(), note, ...metrics }, null, 2));
     await api.close();
     await rt.stop().catch(() => {});
     await cleanupEvalSessions(rt.pool, boardIds);
@@ -191,7 +197,7 @@ describe.skipIf(!available)('evaluation API under concurrency', () => {
     }
     metrics.sequentialLatency = { post: stats(post), patch: stats(patch), get: stats(get), note: 'POST and PATCH include the MySQL commit' };
     expect(Math.max(...post)).toBeLessThan(5000);
-  });
+  }, remoteTimeout(20_000));
 
   it('measures the cost of validating on the isolated copy (the Phase 2B guard) against applying directly, on a 2,000-object board', () => {
     const live = new Y.Doc();

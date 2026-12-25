@@ -22,7 +22,7 @@ if (!config.configured) {
 console.log(`Migrating database "${config.database}" on ${config.host}:${config.port} as ${config.user}`);
 try {
   // --no-create-db: a hosted database user often cannot run CREATE DATABASE; the (empty) database must then already exist.
-  const result = await runMigrations({ db: config, createDatabase: !process.argv.includes('--no-create-db'), log: (line) => console.log(`  ${line}`) });
+  const result = await runMigrations({ db: config, createDatabase: !process.argv.includes('--no-create-db'), splitAlter: process.argv.includes('--split-alter') ? true : process.argv.includes('--no-split-alter') ? false : 'auto', log: (line) => console.log(`  ${line}`) });
   console.log(`Done. Applied ${result.applied.length}, already applied ${result.skipped.length}, total ${result.total}.`);
 } catch (err) {
   console.error(`Migration failed: ${err.code ? `[${err.code}] ` : ''}${err.message}`);

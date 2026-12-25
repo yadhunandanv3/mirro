@@ -1,0 +1,92 @@
+{
+  "measuredAt": "2026-12-25T16:38:48.347Z",
+  "note": "Real Express and realtime on one machine, hosted MySQL-compatible test database over TLS (about 50 ms round trip), rate limiters enabled.",
+  "concurrentCreate": {
+    "requests": 120,
+    "successful": 120,
+    "failed": 0,
+    "rateLimited": 0,
+    "objectsAfter": 120,
+    "uniqueIds": 120,
+    "totalMs": 4049,
+    "latency": {
+      "count": 120,
+      "p50Ms": 3833.6,
+      "p95Ms": 4014.2,
+      "maxMs": 4015.9,
+      "avgMs": 3856.5
+    },
+    "finalConsistency": "API list == MySQL replay"
+  },
+  "concurrentIndependentPatch": {
+    "requests": 60,
+    "successful": 60,
+    "failed": 0,
+    "objects": 15,
+    "latency": {
+      "count": 60,
+      "p50Ms": 1650.6,
+      "p95Ms": 2234.8,
+      "maxMs": 2235.7,
+      "avgMs": 1586.2
+    },
+    "independentFieldsLost": 0
+  },
+  "conflictingSameFieldPatch": {
+    "requests": 30,
+    "successful": 30,
+    "winnerIsOneOfWrittenValues": true,
+    "allReadersAgree": true,
+    "latency": {
+      "count": 30,
+      "p50Ms": 961.2,
+      "p95Ms": 1180.4,
+      "maxMs": 1377.4,
+      "avgMs": 1029.4
+    }
+  },
+  "coldBoard": {
+    "simultaneousHttp": 16,
+    "simultaneousWebSockets": 5,
+    "mysqlLoadsOfTheBoard": 1,
+    "roomsForBoard": 1,
+    "objectsAfter": 8
+  },
+  "restAndWebSocketMixed": {
+    "restRequests": 40,
+    "webSocketObjects": 40,
+    "objectsAfter": 80,
+    "consistent": "REST GET == every WebSocket client == MySQL replay"
+  },
+  "sequentialLatency": {
+    "post": {
+      "count": 25,
+      "p50Ms": 416.5,
+      "p95Ms": 663.8,
+      "maxMs": 681.5,
+      "avgMs": 437.2
+    },
+    "patch": {
+      "count": 25,
+      "p50Ms": 631.6,
+      "p95Ms": 667.6,
+      "maxMs": 690.8,
+      "avgMs": 624.6
+    },
+    "get": {
+      "count": 25,
+      "p50Ms": 386.3,
+      "p95Ms": 401.8,
+      "maxMs": 409.2,
+      "avgMs": 379.4
+    },
+    "note": "POST and PATCH include the MySQL commit"
+  },
+  "validationOverhead": {
+    "boardObjects": 2000,
+    "updates": 300,
+    "directApplyMsPerUpdate": 0.019,
+    "validatedApplyMsPerUpdate": 0.101,
+    "note": "validation copy + validation + live apply, versus live apply only"
+  }
+}

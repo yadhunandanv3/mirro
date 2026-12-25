@@ -65,12 +65,19 @@ describe.skipIf(!available)('durability with compaction (Phase 7)', () => {
     const [[op]] = await rt.pool.query('SELECT update_seq FROM ai_operations WHERE job_id = ?', [id]);
     const aiSeq = Number(op.update_seq);
     // enough later edits and compactions that the log row of the AI update is trimmed away
+    // A real connection keeps the room loaded. Without one the room is unloaded REALTIME_ROOM_IDLE_MS (300 ms in the test harness) after its
+    // last slot, which a database with a 170 ms commit makes likely between two steps: `room` would then be a stopped room and its compactions
+    // would run against a stale sequence number instead of the live log.
+    await join('viewer', b);
     const room = await rt.registry.acquire(b);
+    const outcomes = [];
     for (let round = 0; round < 3; round++) {
       await sticky(rt, b, owner(), `later ${round}`, 300 + round * 10, 300);
-      await room.persistence.compact();
+      outcomes.push(await room.persistence.compact());
     }
-    expect(await listSeqs(rt.pool, b)).not.toContain(aiSeq); // the AI update row is gone: only snapshots and later rows remain
+    const seqs = await listSeqs(rt.pool, b);
+    // the failure message shows what every compaction did (and the snapshots), so a skipped or stale compaction is visible at once
+    expect(seqs, JSON.stringify({ outcomes, snapshots: (await snapshotMetas(rt.pool, b)).map((s) => s.up_to_seq ?? s.upToSeq) })).not.toContain(aiSeq); // the AI update row is gone: only snapshots and later rows remain
     const before = (await readObjects(rt, b, owner())).length;
 
     // a retried delivery of the same apply request (the worker lost the answer)

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cleanupTestData, dbAvailable, startApi } from '../helpers/api.js';
-import { addObject, lockAiTests, makeEngine, patchOn, queueJob, readObjects, removeOn, waitTerminal } from '../helpers/ai.js';
+import { AI_LOCK_WAIT_MS, addObject, lockAiTests, makeEngine, patchOn, queueJob, readObjects, removeOn, waitTerminal } from '../helpers/ai.js';
 import { createBoard, createFixture, startRealtime, waitUntil } from '../helpers/realtime.js';
 
 const available = await dbAvailable();
@@ -19,6 +19,11 @@ describe.skipIf(!available)('comments and notifications API', () => {
       const t = await r.text();
       return { status: r.status, body: t ? JSON.parse(t) : null };
     });
+  /** Fails with the real HTTP status and error code/message (never a token) instead of a TypeError on a missing property. */
+  const expectStatus = (res, status = 200, label = 'request') => {
+    if (res.status !== status) throw new Error(`${label}: expected HTTP ${status} but got ${res.status}: ${JSON.stringify(res.body?.error ?? res.body).slice(0, 300)}`);
+    return res;
+  };
   const board = () => createBoard(rt.pool, fx);
   const post = (role, b, data) => call(role, 'POST', `/api/boards/${b}/comments`, data);
   const list = (role, b, q = '') => call(role, 'GET', `/api/boards/${b}/comments${q}`);
@@ -366,52 +371,62 @@ describe.skipIf(!available)('comments and notifications API', () => {
       const o = await sticky(b);
       const c = (await post('owner', b, { body: `oops ${mention(fx.users.editor)}`, objectId: o.id })).body.comment;
       await call('owner', 'DELETE', `/api/comments/${c.id}`);
-      const n = (await notes('editor')).body.notifications.find((x) => x.boardId === b);
+      const n = expectStatus(await notes('editor'), 200, 'editor notifications').body.notifications.find((x) => x.boardId === b);
       expect(n).toMatchObject({ commentDeleted: true, excerpt: null, commentId: null });
     });
 
-    it('39-41. an AI job notifies its requester once when it succeeds and once when it terminally fails, never on a retry', async () => {
-      const b = await board();
-      const owner = fx.users.owner.id;
-      await sticky(b, 'We decided to launch');
-      // Only this test runs an AI worker (which claims ANY queued job), so only it takes the cross-file lock, and only for its own duration.
-      const unlock = await lockAiTests(rt.pool);
-      const engine = makeEngine(rt, { maxAttempts: 3 });
-      engine.engine.start();
-      try {
-        const countFor = async (jobId) => (await rt.pool.query('SELECT type FROM notifications WHERE ai_job_id = ? ORDER BY type', [jobId]))[0].map((r) => r.type);
-        // success after one retried failure: exactly one ai_done, nothing for the retry
-        const ok = await queueJob(rt.pool, { boardId: b, userId: owner, type: 'diagram', params: { prompt: 'url shortener [[server-error:1]]' } });
-        const job = await waitTerminal(rt.pool, ok);
-        expect(job.status).toBe('succeeded');
-        expect(job.attempts).toBe(2);
-        expect(await countFor(ok)).toEqual(['ai_done']);
-        // terminal failure after the retries: one ai_failed, no raw provider text
-        const bad = await queueJob(rt.pool, { boardId: await board(), userId: owner, type: 'diagram', params: { prompt: 'x thing [[server-error:9]]' } });
-        const failed = await waitTerminal(rt.pool, bad);
-        expect(failed.status).toBe('failed');
-        expect(await countFor(bad)).toEqual(['ai_failed']);
-        // finalising again (a recovered or replayed job) never adds another
-        await rt.pool.query("INSERT IGNORE INTO notifications (id, user_id, type, board_id, ai_job_id) SELECT UUID(), requested_by, 'ai_failed', board_id, id FROM ai_jobs WHERE id = ?", [bad]);
-        expect(await countFor(bad)).toEqual(['ai_failed']);
-        // an empty-board summary completes without changing anything and is still announced once
-        const empty = await queueJob(rt.pool, { boardId: await board(), userId: owner, type: 'summary', params: {} });
-        expect((await waitTerminal(rt.pool, empty)).status).toBe('succeeded');
-        expect(await countFor(empty)).toEqual(['ai_done']);
-        const mine = (await notes('owner')).body.notifications;
-        const doneN = mine.find((n) => n.job?.id === ok);
-        const failN = mine.find((n) => n.job?.id === bad);
-        expect(doneN).toMatchObject({ type: 'ai_done', job: { type: 'diagram', status: 'succeeded' }, boardTitle: expect.any(String) });
-        expect(failN.type).toBe('ai_failed');
-        expect(failN.text).toMatch(/could not generate your diagram/);
-        expect(JSON.stringify(failN)).not.toMatch(/server error|503|provider|key/i);
-        // nobody else was notified
-        expect((await notes('editor')).body.notifications.some((n) => n.job?.id === ok)).toBe(false);
-      } finally {
-        await engine.engine.stop();
-        await unlock();
-      }
-    }, 300_000);
+    // Only this test runs an AI worker (which claims ANY queued job in the database), so only this describe takes the cross-file AI lock.
+    // Waiting for it can take minutes while other files hold it, so the wait happens in a HOOK with the long timeout; the test itself then
+    // starts with the lock already held and keeps its own, much shorter, limit.
+    describe('AI notifications (hold the cross-file AI lock)', () => {
+      let unlock;
+      beforeAll(async () => {
+        unlock = await lockAiTests(rt.pool);
+      }, AI_LOCK_WAIT_MS);
+      afterAll(async () => {
+        await unlock?.();
+      });
+
+      it('39-41. an AI job notifies its requester once when it succeeds and once when it terminally fails, never on a retry', async () => {
+        const b = await board();
+        const owner = fx.users.owner.id;
+        await sticky(b, 'We decided to launch');
+        const engine = makeEngine(rt, { maxAttempts: 3 });
+        engine.engine.start();
+        try {
+          const countFor = async (jobId) => (await rt.pool.query('SELECT type FROM notifications WHERE ai_job_id = ? ORDER BY type', [jobId]))[0].map((r) => r.type);
+          // success after one retried failure: exactly one ai_done, nothing for the retry
+          const ok = await queueJob(rt.pool, { boardId: b, userId: owner, type: 'diagram', params: { prompt: 'url shortener [[server-error:1]]' } });
+          const job = await waitTerminal(rt.pool, ok);
+          expect(job.status).toBe('succeeded');
+          expect(job.attempts).toBe(2);
+          expect(await countFor(ok)).toEqual(['ai_done']);
+          // terminal failure after the retries: one ai_failed, no raw provider text
+          const bad = await queueJob(rt.pool, { boardId: await board(), userId: owner, type: 'diagram', params: { prompt: 'x thing [[server-error:9]]' } });
+          const failed = await waitTerminal(rt.pool, bad);
+          expect(failed.status).toBe('failed');
+          expect(await countFor(bad)).toEqual(['ai_failed']);
+          // finalising again (a recovered or replayed job) never adds another
+          await rt.pool.query("INSERT IGNORE INTO notifications (id, user_id, type, board_id, ai_job_id) SELECT UUID(), requested_by, 'ai_failed', board_id, id FROM ai_jobs WHERE id = ?", [bad]);
+          expect(await countFor(bad)).toEqual(['ai_failed']);
+          // an empty-board summary completes without changing anything and is still announced once
+          const empty = await queueJob(rt.pool, { boardId: await board(), userId: owner, type: 'summary', params: {} });
+          expect((await waitTerminal(rt.pool, empty)).status).toBe('succeeded');
+          expect(await countFor(empty)).toEqual(['ai_done']);
+          const mine = expectStatus(await notes('owner'), 200, 'owner notifications').body.notifications;
+          const doneN = mine.find((n) => n.job?.id === ok);
+          const failN = mine.find((n) => n.job?.id === bad);
+          expect(doneN).toMatchObject({ type: 'ai_done', job: { type: 'diagram', status: 'succeeded' }, boardTitle: expect.any(String) });
+          expect(failN.type).toBe('ai_failed');
+          expect(failN.text).toMatch(/could not generate your diagram/);
+          expect(JSON.stringify(failN)).not.toMatch(/server error|503|provider|key/i);
+          // nobody else was notified
+          expect(expectStatus(await notes('editor'), 200, 'editor notifications').body.notifications.some((n) => n.job?.id === ok)).toBe(false);
+        } finally {
+          await engine.engine.stop();
+        }
+      }, 300_000);
+    });
   });
 
   describe('Phase 9A correctness checks', () => {
@@ -437,10 +452,10 @@ describe.skipIf(!available)('comments and notifications API', () => {
       const b = await board();
       const o = await sticky(b);
       await post('owner', b, { body: `private ${mention(fx.users.commenter)}`, objectId: o.id });
-      expect((await notes('commenter')).body.unreadCount).toBeGreaterThan(0);
+      expect(expectStatus(await notes('commenter'), 200, 'commenter notifications before removal').body.unreadCount).toBeGreaterThan(0);
       await rt.pool.query('DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?', [fx.workspaceId, fx.users.commenter.id]);
       try {
-        const res = await notes('commenter');
+        const res = expectStatus(await notes('commenter'), 200, 'commenter notifications after removal');
         expect(res.body.unreadCount).toBe(0);
         expect(JSON.stringify(res.body)).not.toMatch(/private|Comments board|boardTitle/);
         expect((await list('commenter', b)).status).toBe(403);
@@ -464,11 +479,11 @@ describe.skipIf(!available)('comments and notifications API', () => {
     it('comments survive a version restore; markers reconnect by object id; a restore to a version without the object keeps the thread', async () => {
       const b = await board();
       const o = await sticky(b, 'will come and go');
-      const v1 = (await call('owner', 'POST', `/api/boards/${b}/versions`, { name: 'with the note' })).body.version;
+      const v1 = expectStatus(await call('owner', 'POST', `/api/boards/${b}/versions`, { name: 'with the note' }), 201, 'save version 1').body.version;
       const c = (await post('commenter', b, { body: 'about the note', objectId: o.id })).body.comment;
       await post('editor', b, { body: 'a reply', parentId: c.id });
       await removeOn(rt, b, fx.users.owner.id, o.id);
-      const v2 = (await call('owner', 'POST', `/api/boards/${b}/versions`, { name: 'empty' })).body.version;
+      const v2 = expectStatus(await call('owner', 'POST', `/api/boards/${b}/versions`, { name: 'empty' }), 201, 'save version 2').body.version;
       // restore the version that HAS the note: the same object id is back and the thread points at it again
       expect((await call('owner', 'POST', `/api/boards/${b}/versions/${v1.id}/restore`)).status).toBe(200);
       expect((await readObjects(rt, b, fx.users.owner.id)).map((x) => x.id)).toEqual([o.id]);

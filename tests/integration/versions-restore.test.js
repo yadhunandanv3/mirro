@@ -176,8 +176,10 @@ describe.skipIf(!available)('versions and restore (Phase 7B and 7C)', () => {
     it('keeps the CRDT identity of objects the restore does not need to change (a minimal change, not a rebuild)', async () => {
       const { b, ids } = await richBoard();
       const v = await save(b, 'same');
+      await join('viewer', b); // a connection keeps the room loaded: without one it is unloaded 300 ms after its last slot (slow databases hit that)
       await patchOn(rt, b, owner(), ids.rect, { x: 700 });
       const room = rt.registry.get(b);
+      expect(room, 'the room must still be loaded for the CRDT identity check').toBeDefined();
       const itemOf = (id) => getObjects(room.doc).get(id);
       const untouched = itemOf(ids.ell);
       await restore(b, v.id);

@@ -95,6 +95,8 @@ export const dbShape = {
   DB_SSL: bool(false),
   DB_SSL_REJECT_UNAUTHORIZED: bool(true),
   DB_POOL_SIZE: int(3, { min: 1, max: 20 }),
+  // Idle pooled connections older than this are closed (0 = never). Hosted databases close or drop idle connections after a few minutes.
+  DB_POOL_IDLE_TIMEOUT_MS: int(60000, { min: 0, max: 3_600_000 }),
   // Path to the MySQL server's RSA public key (PEM). Needed by a local MySQL 8 that uses caching_sha2_password
   // WITHOUT TLS: the driver then encrypts the password with this trusted key instead of fetching one over the wire.
   DB_SERVER_PUBLIC_KEY_FILE: optionalString(),
@@ -134,6 +136,7 @@ export function getDbConfig(env) {
     database: env.DB_NAME,
     ssl: env.DB_SSL ? { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED } : undefined,
     poolSize: env.DB_POOL_SIZE,
+    poolIdleTimeoutMs: env.DB_POOL_IDLE_TIMEOUT_MS,
   };
 }
 

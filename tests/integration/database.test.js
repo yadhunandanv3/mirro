@@ -5,12 +5,13 @@ import mysql from 'mysql2/promise';
 import { afterAll, describe, expect, it } from 'vitest';
 import { baseShape, buildEnvSchema, dbShape, getDbConfig, loadRootEnv, parseConfig } from '@mirro/shared/config';
 import { createPool, pingDatabase } from '@mirro/shared/db';
+import { resolveTestDbName } from '../helpers/api.js';
 import { EXPECTED_TABLES, MIGRATIONS_DIR, MigrationError, checksumOf, getMigrationStatus, loadMigrationFiles, runMigrations } from '../../database/lib/runner.js';
 
 // These tests run against a dedicated database called mirro_test_db, never your real mirro_db.
 // They never drop anything. They are skipped automatically when MySQL credentials are not configured or MySQL is unreachable.
 loadRootEnv();
-const TEST_DB = 'mirro_test_db';
+const TEST_DB = resolveTestDbName();
 const db = getDbConfig(parseConfig(buildEnvSchema({ ...baseShape, ...dbShape }), { ...process.env, DB_NAME: TEST_DB }, 'database-test'));
 
 async function reachable() {
