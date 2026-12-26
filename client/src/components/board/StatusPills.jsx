@@ -8,11 +8,15 @@ const TONES = {
   neutral: 'bg-slate-100 text-slate-600 ring-slate-200',
 };
 
-function Pill({ testId, tone, icon: Icon, spin, children, title, statusKey }) {
+/**
+ * One status pill. Below the xl breakpoint only the icon is drawn (the words stay available to screen readers and in the tooltip), so the
+ * header fits narrow windows. `phoneHidden` hides the pill below sm: on a phone only the more important of the two is shown.
+ */
+function Pill({ testId, tone, icon: Icon, spin, children, title, statusKey, phoneHidden = false }) {
   return (
-    <span data-testid={testId} data-state={statusKey} title={title} className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium ring-1 ring-inset ${TONES[tone] ?? TONES.neutral}`}>
+    <span data-testid={testId} data-state={statusKey} title={title} className={`${phoneHidden ? 'hidden sm:inline-flex' : 'inline-flex'} h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-1.5 text-xs font-medium ring-1 ring-inset xl:px-2.5 ${TONES[tone] ?? TONES.neutral}`}>
       <Icon size={13} className={spin ? 'animate-spin' : undefined} aria-hidden="true" />
-      {children}
+      <span className="sr-only xl:not-sr-only">{children}</span>
     </span>
   );
 }
@@ -26,11 +30,12 @@ export default function StatusPills({ status, localReady }) {
   const { connection, save } = deriveStatus(status, { localReady });
   const spinning = ['reconnecting', 'connecting', 'synchronizing'].includes(connection.key);
   return (
-    <div className="flex items-center gap-2" role="status" aria-live="polite">
-      <Pill testId="connection-status" statusKey={connection.key} tone={connection.tone} icon={CONNECTION_ICON[connection.key] ?? WifiOff} spin={spinning} title={connection.detail}>
+    <div className="flex shrink-0 items-center gap-1 xl:gap-2" role="status" aria-live="polite">
+      {/* on a phone: the connection pill only when something is wrong, otherwise the save pill */}
+      <Pill phoneHidden={connection.key === 'connected'} testId="connection-status" statusKey={connection.key} tone={connection.tone} icon={CONNECTION_ICON[connection.key] ?? WifiOff} spin={spinning} title={connection.detail}>
         {connection.label}
       </Pill>
-      <Pill testId="save-status" statusKey={save.key} tone={save.tone} icon={SAVE_ICON[save.key] ?? Loader2} spin={save.key === 'saving'} title={save.detail}>
+      <Pill phoneHidden={connection.key !== 'connected'} testId="save-status" statusKey={save.key} tone={save.tone} icon={SAVE_ICON[save.key] ?? Loader2} spin={save.key === 'saving'} title={save.detail}>
         {save.label}
       </Pill>
     </div>

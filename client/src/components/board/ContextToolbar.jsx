@@ -1,5 +1,5 @@
 import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, Copy, Layers, Trash2 } from 'lucide-react';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { duplicateObjects } from '../../canvas/clipboard.js';
 import { useCanvasStore } from '../../canvas/canvasStore.js';
 import { normBox, unionBox } from '../../canvas/geometry.js';
@@ -70,6 +70,32 @@ export default function ContextToolbar({ view, doc }) {
   useSyncExternalStore(view.subscribeAny, view.getVersion);
   const [open, setOpen] = useState(null);
   const ref = useRef(null);
+  const popRef = useRef(null);
+  const anchor = useRef(0); // x of the button that opened the popover, relative to the toolbar
+  const [popSize, setPopSize] = useState({ w: 0, h: 0 });
+  const selectedKey = selectedIds.join(',');
+
+  // A popover belongs to ONE selection and one moment: it closes when the selection, tool or editing state changes, on Escape, and when the
+  // pointer is pressed anywhere outside the toolbar. The outside press must not be swallowed: the same press (or the second click of a
+  // double-click) still reaches the canvas, so selecting, dragging and double-click-to-edit keep working while a menu is open.
+  useEffect(() => setOpen(null), [selectedKey, editing, tool]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => {
+      if (!ref.current?.contains(e.target)) setOpen(null);
+    };
+    const esc = (e) => e.key === 'Escape' && setOpen(null);
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    if (el) setPopSize((p) => (p.w === el.offsetWidth && p.h === el.offsetHeight ? p : { w: el.offsetWidth, h: el.offsetHeight }));
+  }, [open, selectedKey]);
 
   const items = selectedIds.map((id) => view.get(id)).filter(Boolean);
   if (!items.length || busy || editing || tool !== 'select') return null;
@@ -77,7 +103,10 @@ export default function ContextToolbar({ view, doc }) {
   const has = (...types) => items.some((o) => types.includes(o.type));
   const ids = (...types) => items.filter((o) => types.includes(o.type)).map((o) => o.id);
   const first = (...types) => items.find((o) => types.includes(o.type));
-  const toggle = (name) => setOpen((v) => (v === name ? null : name));
+  const toggle = (name, e) => {
+    if (e?.currentTarget) anchor.current = e.currentTarget.offsetLeft + e.currentTarget.offsetWidth / 2;
+    setOpen((v) => (v === name ? null : name));
+  };
   const apply = (types, fields, action) => {
     setStyle(doc, ids(...types), fields, action);
     setOpen(null); // a choice closes its popover
@@ -95,6 +124,19 @@ export default function ContextToolbar({ view, doc }) {
   left = Math.max(76, Math.min(left, size.width - width - 8)); // 76: stay clear of the tool palette on the left
   top = Math.max(8, Math.min(top, size.height - height - 8));
 
+  // Where the popover goes. It must not cover the selected object: the toolbar sits above the selection, so the popover opens ABOVE the
+  // toolbar (or below the selection when there is no room above); when the toolbar was flipped below the selection, the other way round.
+  // The last candidate (right under the toolbar, which may overlap the object) is only used when nothing else fits on screen.
+  const selTop = Math.min(topLeft.y, bottomRight.y);
+  const selBottom = Math.max(topLeft.y, bottomRight.y);
+  const popW = popSize.w || 220;
+  const popH = popSize.h || 48;
+  const toolbarAbove = top + height <= selTop + 1;
+  const fits = (y) => y >= 8 && y + popH <= size.height - 8;
+  const candidates = toolbarAbove ? [top - popH - 6, selBottom + 8, top + height + 6] : [top + height + 6, selTop - popH - 8, top - popH - 6];
+  const popTopAbs = Math.max(8, Math.min(candidates.find(fits) ?? candidates[candidates.length - 1], size.height - popH - 8));
+  const popLeftAbs = Math.max(8, Math.min(left + (anchor.current || width / 2) - popW / 2, size.width - popW - 8));
+
   const sticky = first('sticky');
   const shape = first('rect', 'ellipse', 'frame');
   const text = first('text');
@@ -103,7 +145,7 @@ export default function ContextToolbar({ view, doc }) {
 
   const Group = ({ children }) => <div className="flex items-center gap-0.5 border-r border-slate-200 pr-1 last:border-r-0 last:pr-0">{children}</div>;
   const Dot = ({ color, label, name, testid }) => (
-    <button type="button" className={btn} title={label} aria-label={label} aria-expanded={open === name} data-testid={testid} onClick={() => toggle(name)}>
+    <button type="button" className={btn} title={label} aria-label={label} aria-expanded={open === name} data-testid={testid} onClick={(e) => toggle(name, e)}>
       <span className="h-4 w-4 rounded-full ring-1 ring-slate-400" style={{ backgroundColor: color === 'transparent' ? '#fff' : color, backgroundImage: color === 'transparent' ? 'linear-gradient(135deg,#fff 45%,#E11D48 45%,#E11D48 55%,#fff 55%)' : undefined }} />
     </button>
   );
@@ -120,7 +162,7 @@ export default function ContextToolbar({ view, doc }) {
           <Group>
             <Dot color={shape.fill ?? (shape.type === 'frame' ? '#EEF0FE' : '#FFFFFF')} label="Fill color" name="shape-fill" testid="ctx-fill" />
             <Dot color={shape.stroke ?? '#6366F1'} label="Stroke color" name="shape-stroke" testid="ctx-stroke" />
-            <button type="button" className={btn} title="Stroke width" aria-label="Stroke width" aria-expanded={open === 'width'} data-testid="ctx-width" onClick={() => toggle('width')}>
+            <button type="button" className={btn} title="Stroke width" aria-label="Stroke width" aria-expanded={open === 'width'} data-testid="ctx-width" onClick={(e) => toggle('width', e)}>
               <span className="w-4 rounded bg-slate-600" style={{ height: Math.min(shape.strokeWidth ?? 2, 4) }} />
             </button>
           </Group>
@@ -128,7 +170,7 @@ export default function ContextToolbar({ view, doc }) {
         {has('connector') && (
           <Group>
             <Dot color={connector.stroke ?? '#475569'} label="Line color" name="line-stroke" testid="ctx-stroke" />
-            <button type="button" className={btn} title="Line width" aria-label="Line width" aria-expanded={open === 'width'} data-testid="ctx-width" onClick={() => toggle('width')}>
+            <button type="button" className={btn} title="Line width" aria-label="Line width" aria-expanded={open === 'width'} data-testid="ctx-width" onClick={(e) => toggle('width', e)}>
               <span className="w-4 rounded bg-slate-600" style={{ height: Math.min(connector.strokeWidth ?? 2, 4) }} />
             </button>
           </Group>
@@ -159,7 +201,7 @@ export default function ContextToolbar({ view, doc }) {
           </Group>
         )}
         <Group>
-          <button type="button" className={btn} title="Arrange" aria-label="Arrange" aria-expanded={open === 'arrange'} data-testid="ctx-arrange" onClick={() => toggle('arrange')}>
+          <button type="button" className={btn} title="Arrange" aria-label="Arrange" aria-expanded={open === 'arrange'} data-testid="ctx-arrange" onClick={(e) => toggle('arrange', e)}>
             <Layers size={16} aria-hidden="true" />
           </button>
           <button type="button" className={btn} title="Duplicate (Ctrl+D)" aria-label="Duplicate" data-testid="ctx-duplicate" onClick={() => useCanvasStore.getState().select(duplicateObjects(doc, selectedIds))}>
@@ -182,7 +224,7 @@ export default function ContextToolbar({ view, doc }) {
       </div>
 
       {open && (
-        <div className="mt-1 w-max max-w-xs rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10" data-testid="ctx-popover">
+        <div ref={popRef} className="absolute w-max max-w-xs rounded-xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10" style={{ left: popLeftAbs - left, top: popTopAbs - top }} data-testid="ctx-popover">
           {open === 'sticky-fill' && <Swatches items={PASTELS} value={sticky?.fill ?? '#FEF08A'} prefix="fill" onPick={(c) => apply(['sticky'], { fill: c }, 'sticky-color')} />}
           {open === 'shape-fill' && <Swatches items={PASTELS} value={shape?.fill ?? '#FFFFFF'} prefix="fill" transparent onPick={(c) => apply(['rect', 'ellipse', 'frame'], { fill: c }, 'fill')} />}
           {open === 'shape-stroke' && <Swatches items={STROKES} value={shape?.stroke ?? '#6366F1'} prefix="stroke" onPick={(c) => apply(['rect', 'ellipse', 'frame'], { stroke: c }, 'stroke')} />}

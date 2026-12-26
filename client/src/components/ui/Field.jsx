@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { forwardRef, useId, useState } from 'react';
 
 const INPUT =
@@ -77,21 +77,28 @@ export const PasswordField = forwardRef(function PasswordField({ label, error, h
   );
 });
 
-/** A native select styled to match. Native selects are the most accessible option and work on every device. */
+/**
+ * A native select (the most accessible option, works on every device) with its own drawn caret. The native arrow is switched off
+ * (`appearance-none`), so the caret can never wrap onto a second line or change the control's height: the select is a single-line,
+ * fixed-height box that truncates a long selected value, and the caret is an absolutely positioned icon that ignores pointer events.
+ */
 export function SelectField({ label, children, className = '', selectClassName = '', hideLabel = false, ...props }) {
   const id = useId();
   return (
-    <div className={className}>
+    <div className={`min-w-0 ${className}`}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1.5 block text-sm font-medium text-slate-700'}>
         {label}
       </label>
-      <select
-        id={id}
-        className={`block w-full rounded-lg border-0 bg-white py-2 pl-3 pr-8 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50 disabled:text-slate-500 ${selectClassName}`}
-        {...props}
-      >
-        {children}
-      </select>
+      <div className="relative">
+        <select
+          id={id}
+          className={`block h-10 w-full min-w-0 appearance-none truncate whitespace-nowrap rounded-lg border-0 bg-white py-0 pl-3 pr-9 text-sm text-slate-900 shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50 disabled:text-slate-500 ${selectClassName}`}
+          {...props}
+        >
+          {children}
+        </select>
+        <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      </div>
     </div>
   );
 }

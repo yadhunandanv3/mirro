@@ -8,6 +8,9 @@ import { useObject } from './hooks.js';
 import { FONT, LINE_HEIGHT, PADDING, defaultFontSize } from './ObjectNode.jsx';
 import { setObjectText } from './operations.js';
 
+/** The accessible name of the editor says what is being edited (a text object is not a sticky note). */
+const EDITOR_LABEL = { sticky: 'Sticky note text', text: 'Text content', rect: 'Rectangle label', ellipse: 'Ellipse label', frame: 'Frame title' };
+
 /** Where an old caret/selection offset lands after another person replaced `remove` characters at `index` with `insertLen`. */
 export function mapOffset(pos, { index, remove, insert }) {
   if (pos <= index) return pos;
@@ -94,7 +97,7 @@ export default function TextEditorOverlay({ id, view, doc, viewport }) {
     <textarea
       ref={ref}
       data-testid="text-editor"
-      aria-label={isRect ? 'Rectangle label' : 'Sticky note text'}
+      aria-label={EDITOR_LABEL[o.type] ?? 'Object text'}
       spellCheck={false}
       onChange={(e) => setObjectText(doc, id, e.target.value, originFor())}
       onBlur={() => stop()}

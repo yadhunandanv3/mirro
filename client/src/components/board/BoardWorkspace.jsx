@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, History, MessageSquare, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, Download, History, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { can } from '@mirro/shared/roles';
@@ -21,9 +21,11 @@ import { useBoardSession } from '../../realtime/useBoardSession.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import ShareDialog from '../dialogs/ShareDialog.jsx';
 import Button from '../ui/Button.jsx';
+import Menu from '../ui/Menu.jsx';
 import PresenceBar from '../../presence/PresenceBar.jsx';
-import { usePresenceStore } from '../../presence/usePresence.js';
+import { usePresenceSnapshot, usePresenceStore } from '../../presence/usePresence.js';
 import { EmptyState, Logo, RoleBadge, Spinner } from '../ui/misc.jsx';
+import { ROLE_LABELS } from '../../lib/format.js';
 import { toast } from '../../stores/toastStore.js';
 import ContextToolbar from './ContextToolbar.jsx';
 import EditableTitle from './EditableTitle.jsx';
@@ -82,6 +84,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const status = useProviderStatus(provider);
   const view = useBoardView(doc);
   const presence = usePresenceStore(provider, userId);
+  const presenceNow = usePresenceSnapshot(presence);
   const objectCount = useObjectIds(view).length;
   const [sharing, setSharing] = useState(false);
   const [dismissed, setDismissed] = useState(0);
@@ -93,6 +96,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const role = status?.role ?? board.role;
   const authUser = useAuthStore((s) => s.user);
   const me = authUser ? { id: authUser.id, name: authUser.name, color: authUser.color, role } : null;
+  const onlineCount = new Set([...(presenceNow.users ?? []).map((u) => u.id), ...(me ? [me.id] : [])]).size || 1;
   const canWrite = can(role, 'object.write') && !status?.fatal && !resetting;
 
   const { history, canUndo, canRedo } = useHistory(doc, canWrite);
@@ -201,13 +205,22 @@ export default function BoardWorkspace({ board, onTitleChange }) {
 
   return (
     <div className="flex h-screen min-h-0 flex-col bg-white">
-      <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 sm:px-4">
-        <Link to="/" aria-label="Back to dashboard" data-testid="back-to-dashboard" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600">
+      {/*
+        Header layout rules (Phase 9I): every direct child is a fixed-size control (shrink-0) except the title block, which takes the remaining
+        width and truncates, so nothing can push the others out of the viewport or overlap them. Detail is dropped in steps as the window narrows:
+        xl: labels, "N online", role badge   lg: icon-only buttons   md: 3 avatars, Share without text   below md: Comments, History, role and
+        the participant count move into the "More actions" menu   below sm: no avatars, one status pill. Share, Mirro AI, notifications,
+        undo/redo and the board title are reachable at every width.
+      */}
+      <header data-testid="board-header" className="z-20 flex h-14 w-full min-w-0 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-1.5 sm:gap-2 sm:px-3 xl:gap-3 xl:px-4">
+        <Link to="/" aria-label="Back to dashboard" data-testid="back-to-dashboard" className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 sm:p-2 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-indigo-600">
           <ArrowLeft size={19} aria-hidden="true" />
         </Link>
-        <Logo size={22} className="hidden md:inline-flex [&>span]:text-base" />
-        <span className="hidden h-5 w-px bg-slate-200 md:block" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
+        <span className="hidden shrink-0 xl:inline-flex">
+          <Logo size={22} className="[&>span]:text-base" />
+        </span>
+        <span className="hidden h-5 w-px shrink-0 bg-slate-200 xl:block" aria-hidden="true" />
+        <div className="min-w-[2rem] flex-1 sm:min-w-[6rem]">
           <p className="truncate px-2 text-[11px] leading-none text-slate-500" data-testid="board-workspace">
             {board.workspaceName}
           </p>
@@ -216,35 +229,65 @@ export default function BoardWorkspace({ board, onTitleChange }) {
         <PresenceBar store={presence} self={me} />
         <HistoryButtons history={history} canUndo={canUndo} canRedo={canRedo} canWrite={canWrite} />
         <StatusPills status={status} localReady={localReady} />
-        <RoleBadge role={role} />
+        {/* wrapper elements carry the responsive display classes: the components already set their own display value */}
+        <span className="hidden shrink-0 md:inline-flex">
+          <RoleBadge role={role} />
+        </span>
         <NotificationBell currentBoardId={board.id} onOpenHere={openFromNotification} />
         {!status?.fatal && (
-          <Button size="sm" variant={commentsOpen ? 'primary' : 'secondary'} onClick={() => setCommentsOpen((v) => !v)} aria-pressed={commentsOpen} data-testid="comments-button">
+          <div className="hidden shrink-0 md:block">
+          <Button size="sm" variant={commentsOpen ? 'primary' : 'secondary'} onClick={() => setCommentsOpen((v) => !v)} aria-pressed={commentsOpen} aria-label="Comments" title="Comments" data-testid="comments-button" className="px-2! xl:px-3!">
             <MessageSquare size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">Comments</span>
+            <span className="hidden xl:inline">Comments</span>
             {comments.counts.open > 0 && <span data-testid="comments-open-count" className="rounded-full bg-indigo-600 px-1.5 text-[10px] font-semibold text-white">{comments.counts.open}</span>}
           </Button>
+          </div>
         )}
         {!status?.fatal && (
-          <Button size="sm" variant={historyOpen ? 'primary' : 'secondary'} onClick={() => setHistoryOpen((v) => !v)} aria-pressed={historyOpen} data-testid="history-button">
-            <History size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">History</span>
-          </Button>
+          <div className="hidden shrink-0 md:block">
+            <Button size="sm" variant={historyOpen ? 'primary' : 'secondary'} onClick={() => setHistoryOpen((v) => !v)} aria-pressed={historyOpen} aria-label="History" title="History" data-testid="history-button" className="px-2! xl:px-3!">
+              <History size={15} aria-hidden="true" />
+              <span className="hidden xl:inline">History</span>
+            </Button>
+          </div>
         )}
         {canUseAi && (
-          <Button size="sm" variant={aiOpen ? 'primary' : 'secondary'} onClick={() => setAiOpen((v) => !v)} aria-pressed={aiOpen} data-testid="ai-button" data-active={ai.active ? 'true' : 'false'}>
+          <Button size="sm" variant={aiOpen ? 'primary' : 'secondary'} onClick={() => setAiOpen((v) => !v)} aria-pressed={aiOpen} aria-label="Mirro AI" title="Mirro AI" data-testid="ai-button" data-active={ai.active ? 'true' : 'false'} className="w-8 px-0! sm:w-auto sm:px-2! xl:px-3!">
             <span className="relative flex">
               <Sparkles size={15} aria-hidden="true" />
               {ai.active && <span className="absolute -right-1 -top-1 h-2 w-2 animate-pulse rounded-full bg-indigo-500 ring-2 ring-white" data-testid="ai-working-dot" />}
             </span>
-            <span className="hidden sm:inline">Mirro AI</span>
+            <span className="hidden xl:inline">Mirro AI</span>
           </Button>
         )}
         {!status?.fatal && (
-          <Button size="sm" onClick={() => setSharing(true)} data-testid="share-button">
-            <Share2 size={15} aria-hidden="true" /> Share
+          <Button size="sm" onClick={() => setSharing(true)} data-testid="share-button" aria-label="Share" title="Share" className="w-8 px-0! sm:w-auto sm:px-2! lg:px-3!">
+            <Share2 size={15} aria-hidden="true" /> <span className="hidden lg:inline">Share</span>
           </Button>
         )}
+        {/* below md the lower-priority actions live here, with the same state and the same permissions as the buttons they replace */}
+        <div className="shrink-0 md:hidden">
+          <Menu
+            label="More actions"
+            items={[
+              { heading: 'Board' },
+              { info: `Your role: ${ROLE_LABELS[role] ?? role}`, testId: 'more-role' },
+              { info: `${onlineCount} online`, testId: 'more-online' },
+              { separator: true },
+              ...(!status?.fatal
+                ? [
+                    { label: commentsOpen ? 'Hide comments' : 'Comments', icon: MessageSquare, badge: comments.counts.open > 0 ? comments.counts.open : null, onSelect: () => setCommentsOpen((v) => !v), testId: 'more-comments' },
+                    { label: historyOpen ? 'Hide history' : 'History', icon: History, onSelect: () => setHistoryOpen((v) => !v), testId: 'more-history' },
+                  ]
+                : []),
+            ]}
+            trigger={(props) => (
+              <button type="button" data-testid="header-more" {...props} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 ring-1 ring-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                <MoreHorizontal size={17} aria-hidden="true" />
+              </button>
+            )}
+          />
+        </div>
       </header>
 
       <div className="relative flex min-h-0 flex-1">

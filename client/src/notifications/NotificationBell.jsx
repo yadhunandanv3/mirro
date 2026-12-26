@@ -51,13 +51,13 @@ export default function NotificationBell({ currentBoardId = null, onOpenHere }) 
   };
 
   return (
-    <div ref={box} className="relative">
-      <button type="button" data-testid="notification-bell" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+    <div ref={box} className="relative shrink-0">
+      <button type="button" data-testid="notification-bell" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="relative flex h-8 w-8 items-center justify-center rounded-full text-slate-600 sm:h-9 sm:w-9 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
         <Bell size={19} aria-hidden="true" />
         {unreadCount > 0 && <span data-testid="notification-badge" className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifications" data-testid="notification-list" className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white shadow-xl ring-1 ring-slate-200">
+        <div role="dialog" aria-label="Notifications" data-testid="notification-list" className="fixed inset-x-3 top-14 z-50 mt-1 rounded-xl bg-white shadow-xl ring-1 ring-slate-200 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[22rem]">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
             <button type="button" data-testid="notifications-mark-all" disabled={!unreadCount} onClick={() => markRead({ all: true })} className="flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline disabled:text-slate-400 disabled:no-underline">

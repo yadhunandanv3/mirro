@@ -146,22 +146,22 @@ function LinkSection({ boardId }) {
       </h3>
       <p className="mt-1 text-xs text-slate-500">People who open the link must sign in. It can never grant owner access.</p>
 
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <SelectField label="Access level" value={role} onChange={(e) => setRole(e.target.value)} className="w-40">
+      <div className="mt-3 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+        <SelectField label="Access level" value={role} onChange={(e) => setRole(e.target.value)} className="sm:w-44">
           {GRANTABLE.map((r) => (
             <option key={r} value={r}>
               {ROLE_LABELS[r]}
             </option>
           ))}
         </SelectField>
-        <SelectField label="Expires" value={expiry} onChange={(e) => setExpiry(e.target.value)} className="w-40">
+        <SelectField label="Expires" value={expiry} onChange={(e) => setExpiry(e.target.value)} className="sm:w-44">
           {EXPIRY_OPTIONS.map((o) => (
             <option key={o.label} value={o.value}>
               {o.label}
             </option>
           ))}
         </SelectField>
-        <Button onClick={generate} loading={busy}>
+        <Button onClick={generate} loading={busy} className="col-span-2 sm:col-span-1">
           Generate link
         </Button>
       </div>

@@ -4,7 +4,7 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 
 ![Two browsers editing the same board](docs/screenshots/03-two-browsers-synchronized.png)
 
-**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); prepared for a single-port deployment but **not deployed yet**. Export (PNG/SVG/PDF), templates and the bonus items are **not implemented**. See [Known limitations](#known-limitations).
+**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); deployed as a single-port service on Render (commit `304ccaa`); later changes, including the Phase 9I UI fixes, are **not deployed** until pushed and redeployed. Export (PNG/SVG/PDF), templates and the bonus items are **not implemented**. See [Known limitations](#known-limitations).
 
 ## Contents
 [Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Known limitations](#known-limitations) · [Documentation](#documentation)
@@ -132,7 +132,7 @@ npm run build                     # client/dist
 node database/migrate.js --no-create-db   # or npm run db:migrate
 NODE_ENV=production PORT=10000 npm start
 ```
-`npm start` ([`scripts/start-all.mjs`](scripts/start-all.mjs)) runs three separate processes. The host's `PORT` goes to the **API only** (bound to `0.0.0.0`); realtime and the worker bind private loopback ports (5001, 5002) and never read `PORT`. The API serves `client/dist` (found automatically; `npm start` refuses to run in production without a build) and tunnels `WSS /ws` to the private realtime process, so the browser only ever talks to one origin. Deployment notes and a `render.yaml` for a single free Render web service are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md); **nothing has been deployed**, so there is no public URL.
+`npm start` ([`scripts/start-all.mjs`](scripts/start-all.mjs)) runs three separate processes. The host's `PORT` goes to the **API only** (bound to `0.0.0.0`); realtime and the worker bind private loopback ports (5001, 5002) and never read `PORT`. The API serves `client/dist` (found automatically; `npm start` refuses to run in production without a build) and tunnels `WSS /ws` to the private realtime process, so the browser only ever talks to one origin. Deployment notes and a `render.yaml` for a single free Render web service are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md); commit `304ccaa` runs on Render; later local commits are not deployed.
 
 ## Evaluation API
 Enabled only when `EVAL_ENABLED=true` (otherwise these routes answer 404). Bearer tokens come from the session endpoint. Details, rate limits and the browser bootstrap link: [`docs/EVALUATION.md`](docs/EVALUATION.md).
@@ -154,8 +154,9 @@ Results on the author's machine (Windows 11, Node 22). **Local** and **hosted-da
 
 | Where | Suite | Result |
 |---|---|---|
-| Local MySQL | `npm test` (Vitest, 59 files) | 774 passed |
+| Local MySQL | `npm test` (Vitest, 58 files) | 768 passed |
 | Local MySQL | Browser suite through the single public port (`E2E_PROXY=1`, run on 2026-12-24, before the database-pool and test-isolation changes) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
+| Local MySQL | Browser suite after the Phase 9I UI fixes (development server; run in two parts, see `docs/PROGRESS.md`) | first part 114 passed, 2 failed (one timeout, one machine suspension); rerun of the remaining and failed specs 46 passed, 1 test race fixed |
 | Local | `npm run test:eval`, `npm run lint`, `npm run build` | 10 of 10, clean, clean |
 | Hosted TiDB Cloud Starter (isolated test database) | Compatibility check `npm run db:compat` | 16 passed, 1 expected warning, 0 failed; all 7 migrations and 17 tables verified |
 | Hosted TiDB | First full `tests/integration` run (before the fixes) | 429 of 440 passed, 11 failed in 8 files (all diagnosed: test timing and isolation, no TiDB incompatibility) |
@@ -189,7 +190,7 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 
 ## Known limitations
 * Not implemented: PNG/SVG/PDF export, templates, voice to sticky notes, AI design critique through comments, multi-instance realtime scaling.
-* Not deployed. The hosted-database layer (TiDB Cloud Starter: TLS, migrations, pool behaviour, the integration suites) was validated on an isolated test database; what is still unverified is Render itself (its proxy, `wss`, cold starts, 512 MB memory) and the production database. `docs/DEPLOYMENT.md` has the checklist.
+* The deployed build is commit `304ccaa`; the Phase 9I UI fixes are not deployed and need an independent production retest. The hosted-database layer (TiDB Cloud Starter: TLS, migrations, pool behaviour, the integration suites) was validated on an isolated test database; what is still unverified is Render itself (its proxy, `wss`, cold starts, 512 MB memory) and the production database. `docs/DEPLOYMENT.md` has the checklist.
 * One realtime process per deployment (single writer per board); no horizontal scaling.
 * Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
 * "10 or more concurrent editors" is verified with 12 WebSocket clients and 6 real browsers, not with 10 browsers.

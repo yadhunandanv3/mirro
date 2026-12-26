@@ -47,11 +47,11 @@ export default function EditableTitle({ boardId, title, canRename, onRenamed }) 
     );
   }
   return canRename ? (
-    <button type="button" data-testid="board-title" title="Rename board" onClick={() => setEditing(true)} className="max-w-full truncate rounded-md px-2 py-1 text-left text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+    <button type="button" data-testid="board-title" title={`${title} (click to rename)`} aria-label={`Board title: ${title}. Click to rename`} onClick={() => setEditing(true)} className="max-w-full truncate rounded-md px-2 py-1 text-left text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
       {title}
     </button>
   ) : (
-    <h1 data-testid="board-title" className="max-w-full truncate px-2 py-1 text-sm font-semibold text-slate-900">
+    <h1 data-testid="board-title" title={title} className="max-w-full truncate px-2 py-1 text-sm font-semibold text-slate-900">
       {title}
     </h1>
   );
