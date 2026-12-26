@@ -19,7 +19,7 @@ describe('client API layer', () => {
       'fetch',
       vi.fn(async (url, init = {}) => {
         const path = new URL(url).pathname;
-        calls.push({ path, method: init.method ?? 'GET', auth: init.headers?.Authorization, credentials: init.credentials, headers: init.headers });
+        calls.push({ path, method: init.method ?? 'GET', auth: init.headers?.Authorization, credentials: init.credentials, headers: init.headers, keepalive: init.keepalive });
         return handler(path, init, calls.length);
       }),
     );
@@ -45,6 +45,50 @@ describe('client API layer', () => {
     expect(calls[2].auth).toBe('Bearer tok-new');
     expect(calls[1].headers['X-Requested-With']).toBe('mirro'); // CSRF header on the cookie endpoint
     expect(useAuthStore.getState().accessToken).toBe('tok-new');
+  });
+
+  it('sends the refresh with keepalive (a navigation must not cancel a refresh the server may already have rotated) and nothing else', async () => {
+    mockFetch((path, _init, n) => {
+      if (path === '/api/auth/refresh') return json(200, session('tok-new'));
+      return n === 1 ? json(401, { error: { code: 'token_expired', message: 'expired' } }) : json(200, { boards: [] });
+    });
+    await api('/api/boards');
+    expect(calls.map((c) => [c.path, c.keepalive])).toEqual([['/api/boards', false], ['/api/auth/refresh', true], ['/api/boards', false]]);
+    expect(calls[1].credentials).toBe('include'); // the cookie is still sent; nothing about the cookie policy changed
+  });
+
+  it('a refresh answered AFTER a logout does not bring the signed-out session back', async () => {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    mockFetch(async (path) => {
+      if (path === '/api/auth/refresh') {
+        await gate;
+        return json(200, session('tok-late'));
+      }
+      return new Response(null, { status: 204 });
+    });
+    const pending = refreshSession();
+    await logout();
+    release();
+    expect(await pending).toBe(false);
+    expect(useAuthStore.getState()).toMatchObject({ status: 'anonymous', user: null, accessToken: null });
+  });
+
+  it('a refusal that belongs to an older session does not sign out a newer sign-in', async () => {
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    mockFetch(async (path) => {
+      if (path === '/api/auth/refresh') {
+        await gate;
+        return json(401, { error: { code: 'invalid_session', message: 'x' } });
+      }
+      return json(200, null);
+    });
+    const pending = refreshSession();
+    useAuthStore.getState().setSession(session('tok-new-login'));
+    release();
+    expect(await pending).toBe(false);
+    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', accessToken: 'tok-new-login' });
   });
 
   it('single-flight: ten parallel 401s cause exactly one refresh call', async () => {

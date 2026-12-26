@@ -35,10 +35,21 @@ export async function jobRow(pool, id) {
   if (row) for (const k of ['params', 'result']) if (typeof row[k] === 'string') row[k] = JSON.parse(row[k]);
   return row;
 }
-export const waitTerminal = (pool, id, timeout = 8000) => waitUntil(async () => {
-  const row = await jobRow(pool, id);
-  return TERMINAL.includes(row.status) ? row : null;
-}, { timeout, label: `job ${id} to finish` });
+export async function waitTerminal(pool, id, timeout = 8000) {
+  try {
+    return await waitUntil(async () => {
+      const row = await jobRow(pool, id);
+      return TERMINAL.includes(row.status) ? row : null;
+    }, { timeout, label: `job ${id} to finish` });
+  } catch (err) {
+    // Diagnostics only (same timeout, same failure): say where the job was stuck and what else was in the shared queue.
+    const row = await jobRow(pool, id).catch(() => null);
+    const [queue] = await pool.query("SELECT status, COUNT(*) AS n FROM ai_jobs WHERE status IN ('queued','running') GROUP BY status").catch(() => [[]]);
+    const state = row ? { status: row.status, stage: row.stage, attempts: row.attempts, progress: row.progress, error_code: row.error_code, lease_expires_at: row.lease_expires_at, next_run_at: row.next_run_at } : null;
+    err.message += ` | job state: ${JSON.stringify(state)} | other active jobs in the shared queue: ${JSON.stringify(queue)}`;
+    throw err;
+  }
+}
 
 export async function addObject(rt, boardId, actor, body) {
   const res = await internalCall(rt, 'POST', `/internal/boards/${boardId}/objects`, { actor, body });

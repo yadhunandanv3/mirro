@@ -154,7 +154,7 @@ Results on the author's machine (Windows 11, Node 22). **Local** and **hosted-da
 
 | Where | Suite | Result |
 |---|---|---|
-| Local MySQL | `npm test` (Vitest, 58 files) | 768 passed |
+| Local MySQL | `npm test` (Vitest, 59 files; Phase 9J.2) | 778 passed |
 | Local MySQL | Browser suite through the single public port (`E2E_PROXY=1`, run on 2026-12-24, before the database-pool and test-isolation changes) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
 | Local MySQL | Browser suite after the Phase 9I UI fixes (development server; run in two parts, see `docs/PROGRESS.md`) | first part 114 passed, 2 failed (one timeout, one machine suspension); rerun of the remaining and failed specs 46 passed, 1 test race fixed |
 | Local | `npm run test:eval`, `npm run lint`, `npm run build` | 10 of 10, clean, clean |

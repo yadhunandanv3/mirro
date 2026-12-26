@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-async function send(path, { method = 'GET', body, token, signal } = {}) {
+async function send(path, { method = 'GET', body, token, signal, keepalive = false } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -33,6 +33,7 @@ async function send(path, { method = 'GET', body, token, signal } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'include',
       signal,
+      keepalive,
     });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
@@ -71,15 +72,18 @@ export function refreshSession() {
     return Promise.resolve(false);
   }
   if (!refreshInFlight) {
+    const epoch = useAuthStore.getState().epoch;
     refreshInFlight = (async () => {
       try {
-        const res = await send('/api/auth/refresh', { method: 'POST' });
+        // keepalive: the server rotates the refresh cookie when it PROCESSES this request. A navigation that cancelled the request before the
+        // response arrived would leave the browser with the old cookie, and after the 10 s grace period the replay protection would end the
+        // session. A keepalive request is not cancelled by leaving the page, so the rotated cookie is always stored.
+        const res = await send('/api/auth/refresh', { method: 'POST', keepalive: true });
         if (res.ok) {
           const data = await readJson(res);
-          useAuthStore.getState().setSession({ user: data.user, accessToken: data.accessToken });
-          return true;
+          return useAuthStore.getState().applyRefresh(epoch, { user: data.user, accessToken: data.accessToken }); // false: signed out or in again meanwhile
         }
-        useAuthStore.getState().clear();
+        if (useAuthStore.getState().epoch === epoch) useAuthStore.getState().clear(); // a refusal that belongs to an older session must not sign out a newer one
         return false;
       } catch {
         // Server unreachable: keep any existing session in memory, but report failure to the caller.

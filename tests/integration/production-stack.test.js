@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createObject, getObjects, listObjects } from '@mirro/shared/doc';
+import { createPool } from '@mirro/shared/db';
+import { AI_LOCK_WAIT_MS, lockAiTests } from '../helpers/ai.js';
 import { dbAvailable, testDbConfig } from '../helpers/api.js';
 import { TestClient, waitUntil } from '../helpers/realtime.js';
 
@@ -44,9 +46,15 @@ describe.skipIf(!available)('production launcher through the single public port'
   let log = '';
   let exited = null;
   let session;
+  let lockPool;
+  let unlock;
 
   beforeAll(async () => {
     const db = testDbConfig();
+    // The launcher starts a REAL AI worker, and the AI job queue is global: its engine claims any queued job of the database, including the
+    // ones of the AI test files (it cannot reach their realtime service, so those jobs stall). Like every file that runs a worker, hold the AI test lock.
+    lockPool = createPool({ ...db, poolSize: 1 });
+    unlock = await lockAiTests(lockPool);
     stack = spawn(process.execPath, ['scripts/start-all.mjs'], {
       cwd: root,
       env: { ...process.env, NODE_ENV: 'production', PORT: String(PUBLIC), REALTIME_PORT: String(RT), WORKER_PORT: String(WK), DB_NAME: db.database, COOKIE_SECURE: '', EVAL_ENABLED: 'true', RATE_LIMIT_ENABLED: 'false', BCRYPT_COST: '4' },
@@ -60,7 +68,7 @@ describe.skipIf(!available)('production launcher through the single public port'
     await waitUntil(async () => (await fetch(`${base}/api/health`).then((r) => r.json()).catch(() => null))?.status === 'ok', { timeout: 40_000, interval: 300, label: 'stack healthy' });
     for (const m of log.matchAll(/started (\w+) pid=(\d+)/g)) pids[m[1]] = Number(m[2]);
     session = (await json('POST', `${base}/api/eval/session`)).data;
-  }, 60_000);
+  }, AI_LOCK_WAIT_MS + 60_000);
 
   afterAll(async () => {
     if (stack && exited === null) {
@@ -69,6 +77,8 @@ describe.skipIf(!available)('production launcher through the single public port'
       try { stack.kill('SIGKILL'); } catch { /* gone */ }
       await waitUntil(() => exited !== null, { timeout: 8000, label: 'launcher exit' }).catch(() => {});
     }
+    await unlock?.();
+    await lockPool?.end();
   });
 
   it('starts three independent processes on three distinct ports', () => {

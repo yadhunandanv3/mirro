@@ -514,3 +514,55 @@ test.describe('network requests that look aborted', () => {
     await context.close();
   });
 });
+
+test.describe('Share dialog select indicator (BUG-05A, re-verified in Phase 9J.2)', () => {
+  test('each select shows exactly one dropdown indicator, on the same line as its value, at every checked viewport', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const owner = await createUser('caret');
+    const boardId = await createBoard(owner, 'QA');
+    const { context, page } = await openBoard(browser, owner, boardId);
+    for (const [w, h] of [[1366, 768], [1024, 768], [862, 722], [390, 844], [360, 800], [320, 568]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.getByRole('button', { name: 'Share' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await expect(dialog.getByLabel('Access level')).toBeVisible(); // the dialog's content is loaded and shown
+      await expect(dialog.getByLabel('Expires')).toBeVisible();
+      const selects = await dialog.evaluate((d) =>
+        [...d.querySelectorAll('select')].filter((el) => el.offsetParent).map((el) => {
+          const cs = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          const icons = [...el.parentElement.querySelectorAll('svg')].map((i) => i.getBoundingClientRect());
+          return {
+            appearance: cs.appearance,
+            nativeImage: cs.backgroundImage,
+            pseudo: [getComputedStyle(el, '::before').content, getComputedStyle(el, '::after').content, getComputedStyle(el.parentElement, '::after').content],
+            icons: icons.length,
+            iconInsideAndMiddle: icons.every((r) => r.left >= box.left && r.right <= box.right && Math.abs(r.top + r.height / 2 - (box.top + box.height / 2)) <= 2),
+            height: Math.round(box.height),
+            valueClipped: el.scrollWidth > el.clientWidth + 1,
+          };
+        }),
+      );
+      expect(selects.length, `selects visible at ${w}x${h}`).toBeGreaterThanOrEqual(2);
+      for (const s of selects) {
+        expect(s.appearance, `native appearance removed at ${w}`).toBe('none');
+        expect(s.nativeImage).toBe('none');
+        expect(s.pseudo, 'no generated arrow text').toEqual(['none', 'none', 'none']);
+        expect(s.icons, `exactly one indicator at ${w}`).toBe(1);
+        expect(s.iconInsideAndMiddle, `indicator inside the control, vertically centred at ${w}`).toBe(true);
+        expect(s.height).toBe(40);
+        expect(s.valueClipped, `the value is not clipped at ${w}`).toBe(false);
+      }
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    }
+    // native keyboard operation still works
+    await page.getByRole('button', { name: 'Share' }).click();
+    const access = page.getByLabel('Access level');
+    await access.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(access).not.toHaveValue('viewer');
+    await context.close();
+  });
+});
