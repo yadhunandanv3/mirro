@@ -97,16 +97,19 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const authUser = useAuthStore((s) => s.user);
   const me = authUser ? { id: authUser.id, name: authUser.name, color: authUser.color, role } : null;
   const onlineCount = new Set([...(presenceNow.users ?? []).map((u) => u.id), ...(me ? [me.id] : [])]).size || 1;
-  const canWrite = can(role, 'object.write') && !status?.fatal && !resetting;
+  // Comments are polled from MySQL. Only an HTTP 403 for THIS board (never a network error, a 5xx, or an answer about another board) means the server no longer lets this user in. The realtime connection normally says the
+  // same (a 4403 close) and ends in `fatal`, but the page must not keep offering the board when only the REST side noticed (production QA, P23).
+  const comments = useComments(board.id, { enabled: Boolean(role) && !status?.fatal, fast: commentsOpen });
+  const fatal = status?.fatal ?? (comments.error === 'forbidden' && comments.boardId === board.id ? 'forbidden' : null);
+  const canWrite = can(role, 'object.write') && !fatal && !resetting;
 
   const { history, canUndo, canRedo } = useHistory(doc, canWrite);
   // Mirro AI: editors and owners can start jobs; everyone who opens the board sees the results through the normal sync.
-  const canUseAi = can(role, 'ai.run') && !status?.fatal && !resetting;
+  const canUseAi = can(role, 'ai.run') && !fatal && !resetting;
   const ai = useAiJobs(board.id, { enabled: canUseAi, panelOpen: aiOpen });
 
   // ---- Comments (Phase 8): MySQL-backed, polled lightly; never part of the Yjs document or the undo history ------------------------
-  const canComment = can(role, 'comment.create') && !status?.fatal && !resetting;
-  const comments = useComments(board.id, { enabled: Boolean(role) && !status?.fatal, fast: commentsOpen });
+  const canComment = can(role, 'comment.create') && !fatal && !resetting;
   const draft = useCommentsStore((s) => s.draft);
   useEffect(() => {
     useCommentsStore.getState().reset();
@@ -224,7 +227,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
           <p className="truncate px-2 text-[11px] leading-none text-slate-500" data-testid="board-workspace">
             {board.workspaceName}
           </p>
-          <EditableTitle boardId={board.id} title={board.title} canRename={can(role, 'board.rename') && !status?.fatal} onRenamed={onTitleChange} />
+          <EditableTitle boardId={board.id} title={board.title} canRename={can(role, 'board.rename') && !fatal} onRenamed={onTitleChange} />
         </div>
         <PresenceBar store={presence} self={me} />
         <HistoryButtons history={history} canUndo={canUndo} canRedo={canRedo} canWrite={canWrite} />
@@ -234,7 +237,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
           <RoleBadge role={role} />
         </span>
         <NotificationBell currentBoardId={board.id} onOpenHere={openFromNotification} />
-        {!status?.fatal && (
+        {!fatal && (
           <div className="hidden shrink-0 md:block">
           <Button size="sm" variant={commentsOpen ? 'primary' : 'secondary'} onClick={() => setCommentsOpen((v) => !v)} aria-pressed={commentsOpen} aria-label="Comments" title="Comments" data-testid="comments-button" className="px-2! xl:px-3!">
             <MessageSquare size={15} aria-hidden="true" />
@@ -243,7 +246,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
           </Button>
           </div>
         )}
-        {!status?.fatal && (
+        {!fatal && (
           <div className="hidden shrink-0 md:block">
             <Button size="sm" variant={historyOpen ? 'primary' : 'secondary'} onClick={() => setHistoryOpen((v) => !v)} aria-pressed={historyOpen} aria-label="History" title="History" data-testid="history-button" className="px-2! xl:px-3!">
               <History size={15} aria-hidden="true" />
@@ -260,7 +263,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             <span className="hidden xl:inline">Mirro AI</span>
           </Button>
         )}
-        {!status?.fatal && (
+        {!fatal && (
           <Button size="sm" onClick={() => setSharing(true)} data-testid="share-button" aria-label="Share" title="Share" className="w-8 px-0! sm:w-auto sm:px-2! lg:px-3!">
             <Share2 size={15} aria-hidden="true" /> <span className="hidden lg:inline">Share</span>
           </Button>
@@ -274,7 +277,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
               { info: `Your role: ${ROLE_LABELS[role] ?? role}`, testId: 'more-role' },
               { info: `${onlineCount} online`, testId: 'more-online' },
               { separator: true },
-              ...(!status?.fatal
+              ...(!fatal
                 ? [
                     { label: commentsOpen ? 'Hide comments' : 'Comments', icon: MessageSquare, badge: comments.counts.open > 0 ? comments.counts.open : null, onSelect: () => setCommentsOpen((v) => !v), testId: 'more-comments' },
                     { label: historyOpen ? 'Hide history' : 'History', icon: History, onSelect: () => setHistoryOpen((v) => !v), testId: 'more-history' },
@@ -338,12 +341,12 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             <Spinner label={resetting ? 'Refreshing the board' : 'Opening board'} />
           </div>
         )}
-        {status?.fatal && <Blocking fatal={status.fatal} />}
+        {fatal && <Blocking fatal={fatal} />}
       </main>
       {((aiOpen && canUseAi) || historyOpen || commentsOpen) && (
         <div data-testid="side-column" className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-slate-200 bg-slate-50 shadow-xl sm:static sm:z-auto sm:w-[380px] sm:shrink-0 sm:shadow-none">
           {commentsOpen && <CommentsPanel boardId={board.id} role={role} selfId={userId} view={view} data={comments} onClose={() => { setCommentsOpen(false); useCommentsStore.getState().cancelDraft(); }} />}
-          {historyOpen && <HistoryPanel boardId={board.id} canEdit={can(role, 'version.restore') && !status?.fatal && !resetting} provider={provider} onClose={() => setHistoryOpen(false)} />}
+          {historyOpen && <HistoryPanel boardId={board.id} canEdit={can(role, 'version.restore') && !fatal && !resetting} provider={provider} onClose={() => setHistoryOpen(false)} />}
           {aiOpen && canUseAi && <AiPanel boardId={board.id} view={view} canRun={canUseAi} jobs={ai} onClose={() => setAiOpen(false)} onToast={toast.success} />}
         </div>
       )}

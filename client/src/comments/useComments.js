@@ -10,13 +10,15 @@ const SLOW = 15000; // only the markers need the data
  * timer is cleared on unmount (React StrictMode mounts twice in development: the effect cleans up after itself, so there is one timer).
  */
 export function useComments(boardId, { enabled, fast }) {
-  const [state, setState] = useState({ threads: [], users: {}, counts: { open: 0, resolved: 0 }, truncated: false, loaded: false, error: null, offline: false });
+  const [state, setState] = useState({ threads: [], users: {}, counts: { open: 0, resolved: 0 }, truncated: false, loaded: false, error: null, offline: false, boardId: null });
   const timer = useRef(null);
   const inflight = useRef(null);
   const failures = useRef(0);
   const alive = useRef(false);
   const fastRef = useRef(fast);
   fastRef.current = fast;
+  const boardRef = useRef(boardId); // the board this hook is CURRENTLY for: a late answer about another board is ignored
+  boardRef.current = boardId;
 
   const refresh = useCallback(async () => {
     if (inflight.current) return inflight.current; // never two requests at once
@@ -25,13 +27,13 @@ export function useComments(boardId, { enabled, fast }) {
       try {
         const data = await fetchThreads(boardId, ctl.signal);
         failures.current = 0;
-        if (alive.current) setState({ ...data, loaded: true, error: null, offline: false });
+        if (alive.current && boardRef.current === boardId) setState({ ...data, boardId, loaded: true, error: null, offline: false });
       } catch (err) {
         if (err?.name === 'AbortError') return;
         failures.current++;
-        if (alive.current) setState((s) => ({ ...s, loaded: true, error: err?.status === 403 ? 'forbidden' : 'unreachable', offline: err?.code === 'network_error' }));
+        if (alive.current && boardRef.current === boardId) setState((s) => ({ ...s, boardId, loaded: true, error: err?.status === 403 ? 'forbidden' : 'unreachable', offline: err?.code === 'network_error' }));
       } finally {
-        inflight.current = null;
+        if (inflight.current === run) inflight.current = null; // a newer request (another board) keeps its own marker
       }
     })();
     inflight.current = run;
@@ -67,6 +69,8 @@ export function useComments(boardId, { enabled, fast }) {
     return () => {
       stopped = true;
       alive.current = false;
+      inflight.current?.abort?.(); // switching boards: the old board's request is cancelled, and a new one may start at once
+      inflight.current = null;
       clearTimeout(timer.current);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
