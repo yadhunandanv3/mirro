@@ -16,7 +16,7 @@ const isPoint = (p) => p && typeof p === 'object' && Number.isFinite(p.x) && Num
  * @param {Uint8Array} bytes
  * @param {{user: {id, name, color}, awarenessIds: Set<number>}} conn
  * @param {(clientId: number) => unknown} ownerOf  returns the connection that already owns an id, if any
- * @returns {{ok: true, payload: Uint8Array, ids: number[]} | {ok: false, reason: string}}
+ * @returns {{ok: true, payload: Uint8Array, ids: number[], takeover: number[]} | {ok: false, reason: string}}  `takeover`: ids that the same person's stale connection still owned
  */
 export function sanitizeAwarenessUpdate(bytes, conn, ownerOf) {
   let entries;
@@ -38,10 +38,19 @@ export function sanitizeAwarenessUpdate(bytes, conn, ownerOf) {
   }
 
   const newIds = new Set();
+  const takeover = [];
   for (const { clientId, state } of entries) {
     const owner = ownerOf(clientId);
-    if (owner && owner !== conn) return { ok: false, reason: 'foreign_client_id' };
-    if (!owner) newIds.add(clientId);
+    if (owner && owner !== conn) {
+      // The SAME authenticated person's earlier connection can still be open on the server (a half-open socket: the browser dropped it, the hosting
+      // proxy or the network never told us) and still owns this id, because a browser keeps its client id across reconnects. That is the person
+      // reconnecting, not a foreign claim: the id moves to the new connection. Another person's id is never movable.
+      if (!owner.user?.id || owner.user.id !== conn.user?.id) return { ok: false, reason: 'foreign_client_id' };
+      // ... and only a NEWER connection may take it: a delayed frame from the older (stale) socket can never reclaim an id the newer one holds.
+      if (!(Number(conn.openedSeq) > Number(owner.openedSeq))) return { ok: false, reason: 'stale_connection' };
+      takeover.push(clientId);
+    }
+    if (!owner || owner !== conn) newIds.add(clientId);
     if (state !== null && (typeof state !== 'object' || Array.isArray(state))) return { ok: false, reason: 'bad_state' };
   }
   if (conn.awarenessIds.size + newIds.size > MAX_ENTRIES) return { ok: false, reason: 'too_many_client_ids' };
@@ -62,5 +71,5 @@ export function sanitizeAwarenessUpdate(bytes, conn, ownerOf) {
     encoding.writeVarUint(encoder, clock);
     encoding.writeVarString(encoder, JSON.stringify(clean));
   }
-  return { ok: true, payload: encoding.toUint8Array(encoder), ids: entries.map((e) => e.clientId) };
+  return { ok: true, payload: encoding.toUint8Array(encoder), ids: entries.map((e) => e.clientId), takeover };
 }

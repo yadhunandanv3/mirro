@@ -191,6 +191,8 @@ export class Room {
   }
 
   _invalid(conn, reason, extra = {}) {
+    // Leave a trace: a refusal used to be invisible in the server log (production QA could only see the browser side). No board content is logged.
+    this.log[reason.startsWith('awareness_') ? 'info' : 'warn']('refused a client message', { boardId: this.boardId, conn: conn.id, userId: conn.user?.id, reason, ...(extra.clientUpdateId !== undefined ? { clientUpdateId: extra.clientUpdateId } : {}) });
     conn.sendJson({ t: 'denied', reason: 'invalid', detail: reason, ...extra });
     if (++conn.invalidCount >= MAX_INVALID_MESSAGES) conn.fail(WS_CLOSE.RATE_LIMITED, 'too_many_invalid_messages', 'Too many invalid messages');
   }
@@ -452,6 +454,7 @@ export class Room {
   _handleAwareness(conn, payload) {
     const result = sanitizeAwarenessUpdate(payload, conn, (id) => this.awarenessOwners.get(id));
     if (!result.ok) return this._invalid(conn, `awareness_${result.reason}`);
+    for (const id of result.takeover ?? []) this.awarenessOwners.get(id)?.awarenessIds.delete(id); // the person's stale earlier connection lets go of the id
     for (const id of result.ids) {
       conn.awarenessIds.add(id);
       this.awarenessOwners.set(id, conn);

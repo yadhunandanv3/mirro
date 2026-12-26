@@ -3,8 +3,8 @@ import { can } from '@mirro/shared/roles';
 /**
  * Turns the provider's raw status into what the user sees. Two independent indicators:
  *   connection: is there a working link to the server?   save: is my work safe?
- * "Saved" is shown ONLY when the handshake finished and no local change is waiting for the server's durable
- * acknowledgement. An open WebSocket alone never shows "Saved".
+ * "Saved" is shown ONLY when the handshake finished, no local change is waiting for the server's durable
+ * acknowledgement and no change was refused by the server. An open WebSocket alone never shows "Saved".
  */
 export function deriveStatus(s, { localReady = true } = {}) {
   const writer = can(s.role, 'object.write');
@@ -42,6 +42,9 @@ export function deriveStatus(s, { localReady = true } = {}) {
     save = { key: 'delayed', label: 'Saving delayed', tone: 'warn', detail: 'The server cannot reach its database right now.' };
   } else if (!writer) {
     save = { key: 'read-only', label: 'Read-only', tone: 'neutral', detail: 'You can view this board but not change it.' };
+  } else if (s.rejected > 0) {
+    // Nothing is waiting any more, but the server REFUSED some changes (they are kept on this device): that is not "Saved".
+    save = { key: 'rejected', label: 'Not saved', tone: 'error', detail: `${s.rejected} change${s.rejected === 1 ? ' was' : 's were'} refused by the server and ${s.rejected === 1 ? 'is' : 'are'} kept on this device only.` };
   } else {
     save = { key: 'saved', label: 'Saved', tone: 'ok' };
   }

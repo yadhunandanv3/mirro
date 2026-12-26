@@ -5,7 +5,8 @@ import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 import { sanitizeAwarenessUpdate } from '../../realtime/src/ws/awarenessGuard.js';
 
-const conn = () => ({ user: { id: 'u1', name: 'Ada', color: '#123456' }, awarenessIds: new Set() });
+let seq = 0;
+const conn = () => ({ user: { id: 'u1', name: 'Ada', color: '#123456' }, awarenessIds: new Set(), openedSeq: ++seq });
 const noOwner = () => undefined;
 
 function updateFor(state, { clientId } = {}) {
@@ -40,9 +41,43 @@ describe('awareness guard', () => {
 
   it('rejects a client id that belongs to another connection (spoofing)', () => {
     const { bytes, id } = updateFor({ cursor: { x: 0, y: 0 } });
-    const other = conn();
+    const other = { ...conn(), user: { id: 'u2', name: 'Grace', color: '#654321' } }; // ANOTHER person
     const result = sanitizeAwarenessUpdate(bytes, conn(), (cid) => (cid === id ? other : undefined));
     expect(result).toEqual({ ok: false, reason: 'foreign_client_id' });
+  });
+
+  it("lets the SAME person's new connection take over an id still held by their dropped connection (half-open socket), and reports it", () => {
+    const { bytes, id } = updateFor({ cursor: { x: 3, y: 4 } });
+    const stale = conn(); // same user id 'u1', opened earlier
+    stale.awarenessIds.add(id);
+    const fresh = conn(); // opened later
+    const result = sanitizeAwarenessUpdate(bytes, fresh, (cid) => (cid === id ? stale : undefined));
+    expect(result.ok).toBe(true);
+    expect(result.takeover).toEqual([id]);
+    expect(parse(result.payload)[0].state.user.id).toBe('u1'); // still stamped by the server
+  });
+
+  it("an OLDER connection of the same person can never reclaim an id the newer one holds (delayed frames from a stale socket)", () => {
+    const { bytes, id } = updateFor({ cursor: { x: 1, y: 1 } });
+    const stale = conn();
+    const fresh = conn();
+    fresh.awarenessIds.add(id);
+    expect(sanitizeAwarenessUpdate(bytes, stale, (cid) => (cid === id ? fresh : undefined))).toEqual({ ok: false, reason: 'stale_connection' });
+  });
+
+  it('never lets one person take over another person\'s id, even with the same display name', () => {
+    const { bytes, id } = updateFor({ cursor: { x: 0, y: 0 } });
+    const victim = { ...conn(), user: { id: 'u9', name: 'Ada', color: '#123456' } };
+    expect(sanitizeAwarenessUpdate(bytes, conn(), (cid) => (cid === id ? victim : undefined))).toEqual({ ok: false, reason: 'foreign_client_id' });
+  });
+
+  it('a takeover still counts towards the per-connection id limit', () => {
+    const stale = conn();
+    const fresh = conn();
+    for (let i = 1; i <= 8; i++) fresh.awarenessIds.add(1000 + i); // already at the limit
+    const { bytes, id } = updateFor({ cursor: { x: 0, y: 0 } });
+    stale.awarenessIds.add(id);
+    expect(sanitizeAwarenessUpdate(bytes, fresh, (cid) => (cid === id ? stale : undefined))).toEqual({ ok: false, reason: 'too_many_client_ids' });
   });
 
   it('accepts updates for ids the connection already owns, including its own departure (null state)', () => {

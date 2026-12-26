@@ -484,6 +484,9 @@ export class MirroProvider {
 
   _onDenied(msg) {
     if (msg.reason !== 'read_only' && msg.reason !== 'invalid') return;
+    // A refused PRESENCE frame (cursor, selection) is ephemeral and says nothing about the document: it must never reject the user's edits.
+    // (Production QA: `awareness_foreign_client_id` after a reconnect used to reject every pending edit, reset the board and show "Saved".)
+    if (typeof msg.detail === 'string' && msg.detail.startsWith('awareness_')) return;
     const ids = [...this._pending.keys()];
     let victims;
     if (Number.isSafeInteger(msg.clientUpdateId)) {

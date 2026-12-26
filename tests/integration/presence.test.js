@@ -1,3 +1,4 @@
+import * as encoding from 'lib0/encoding';
 import * as awarenessProtocol from 'y-protocols/awareness';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanupTestData, dbAvailable } from '../helpers/api.js';
@@ -62,6 +63,43 @@ describe.skipIf(!available)('live presence (awareness)', () => {
     await sleep(80);
     expect(stateOf(victim, victim).cursor).toEqual({ x: 1, y: 1 }); // untouched
     forged.destroy();
+  });
+
+  it("the same person's NEW connection takes over the presence id of their stale connection; closing the stale one leaves the new presence intact, and it cannot reclaim the id", async () => {
+    const board = await createBoard(rt.pool, fx);
+    const watcher = await join('editor', board);
+    const stale = await join('owner', board); // the person's old connection (the network dropped, the server has not noticed)
+    stale.awareness.setLocalState({ cursor: { x: 1, y: 1 } });
+    await waitUntil(() => stateOf(watcher, stale)?.cursor, { label: 'the watcher sees the stale connection' });
+    const fresh = await join('owner', board); // the same person reconnects with the SAME presence client id (a browser keeps it)
+    // a presence frame for the old id, with a newer clock (a browser's awareness clock only grows)
+    const frameFor = (x, y, clock) => { const e = encoding.createEncoder(); encoding.writeVarUint(e, 1); encoding.writeVarUint(e, stale.doc.clientID); encoding.writeVarUint(e, clock); encoding.writeVarString(e, JSON.stringify({ cursor: { x, y } })); return encoding.toUint8Array(e); };
+    fresh.sendBinary(TAG.AWARENESS, frameFor(50, 60, 1000));
+    await waitUntil(() => stateOf(watcher, stale)?.cursor?.x === 50, { label: 'the new connection speaks for the id' });
+    // a delayed frame from the OLD socket is refused and changes nothing
+    stale.sendBinary(TAG.AWARENESS, frameFor(777, 777, 2000));
+    const denied = await stale.waitForText((m) => m.t === 'denied' && /stale_connection/.test(m.detail ?? ''), 'denied stale');
+    expect(denied.detail).toBe('awareness_stale_connection');
+    await sleep(80);
+    expect(stateOf(watcher, stale).cursor).toEqual({ x: 50, y: 60 });
+    // closing the old socket must not remove the person's presence (the id now belongs to the new connection)
+    await stale.close();
+    await sleep(300);
+    expect(stateOf(watcher, stale)?.cursor).toEqual({ x: 50, y: 60 });
+  });
+
+  it('two tabs of the same person (different presence ids) keep working independently', async () => {
+    const board = await createBoard(rt.pool, fx);
+    const watcher = await join('editor', board);
+    const tab1 = await join('owner', board);
+    const tab2 = await join('owner', board);
+    tab1.awareness.setLocalState({ cursor: { x: 10, y: 10 } });
+    tab2.awareness.setLocalState({ cursor: { x: 20, y: 20 } });
+    await waitUntil(() => stateOf(watcher, tab1)?.cursor && stateOf(watcher, tab2)?.cursor, { label: 'both tabs visible' });
+    await tab1.close();
+    await waitUntil(() => !stateOf(watcher, tab1), { label: 'tab 1 left' });
+    expect(stateOf(watcher, tab2).cursor).toEqual({ x: 20, y: 20 }); // tab 2 untouched
+    expect(tab2.rejectedTexts?.length ?? 0).toBe(0);
   });
 
   it('read-only roles may show presence too (they are on the board), and it never reaches MySQL or the document', async () => {

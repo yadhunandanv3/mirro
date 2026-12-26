@@ -22,7 +22,7 @@ function Pill({ testId, tone, icon: Icon, spin, children, title, statusKey, phon
 }
 
 const CONNECTION_ICON = { connected: Wifi, offline: WifiOff, reconnecting: Loader2, connecting: Loader2, synchronizing: Loader2 };
-const SAVE_ICON = { saved: Check, saving: Loader2, delayed: TriangleAlert, 'offline-saved-locally': CloudOff, 'read-only': Lock };
+const SAVE_ICON = { saved: Check, saving: Loader2, delayed: TriangleAlert, rejected: TriangleAlert, 'offline-saved-locally': CloudOff, 'read-only': Lock };
 
 /** Two honest indicators: the link to the server, and whether your work is safe. */
 export default function StatusPills({ status, localReady }) {

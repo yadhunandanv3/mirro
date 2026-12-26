@@ -41,3 +41,22 @@ describe('deriveStatus: what the user is told', () => {
     expect(s.save.detail).toMatch(/4 changes/);
   });
 });
+
+describe('Saved is truthful (Phase 9K.2)', () => {
+  it('a connected editor with nothing waiting but refused changes is NOT "Saved"', () => {
+    const { save } = deriveStatus({ ...base, pending: 0, rejected: 15 });
+    expect(save.key).toBe('rejected');
+    expect(save.label).toBe('Not saved');
+    expect(save.detail).toMatch(/15 changes were refused/);
+  });
+  it('still says Saved when nothing is pending and nothing was refused', () => {
+    expect(deriveStatus({ ...base }).save.key).toBe('saved');
+  });
+  it('a read-only role keeps its read-only pill (the refused edits are explained by the banner)', () => {
+    expect(deriveStatus({ ...base, role: 'viewer', rejected: 3 }).save.key).toBe('read-only');
+  });
+  it('pending work is still "Saving", and offline work is still "saved locally"', () => {
+    expect(deriveStatus({ ...base, pending: 2, rejected: 3 }).save.key).toBe('saving');
+    expect(deriveStatus({ ...base, conn: 'reconnecting', synced: false, pending: 2, rejected: 3 }).save.key).toBe('offline-saved-locally');
+  });
+});

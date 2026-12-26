@@ -1,10 +1,13 @@
 import { can } from '@mirro/shared/roles';
 
+let connectionSeq = 0; // opening order of connections in this process: a later connection of the same person is the newer one
+
 /** One WebSocket client. Messages for a connection are handled strictly in order (see enqueue). */
 export class Connection {
   constructor(ws, { id, maxMessagesPerSecond }) {
     this.ws = ws;
     this.id = id;
+    this.openedSeq = ++connectionSeq;
     this.maxMessagesPerSecond = maxMessagesPerSecond;
     /** 'unauthenticated' -> 'authenticating' -> 'ready' -> 'closed' */
     this.state = 'unauthenticated';
