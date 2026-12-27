@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, FileDown, History, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, Download, FileDown, History, LayoutTemplate, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { can } from '@mirro/shared/roles';
@@ -38,6 +38,7 @@ import ZoomControls from './ZoomControls.jsx';
 
 // the export code (SVG, PNG and PDF writers) is loaded only when somebody opens the Export dialog, so it never adds to the board's start-up
 const ExportDialog = lazy(() => import('../../export/ExportDialog.jsx'));
+const TemplatePicker = lazy(() => import('../../templates/TemplatePicker.jsx'));
 
 /** Save the recovery copy (the board as this device had it before a restore was merged, including unsynced work) as a JSON file. */
 async function downloadRecovery(provider) {
@@ -96,6 +97,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const closeVoice = useCallback(() => setVoiceOpen(false), []);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -130,7 +132,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const { history, canUndo, canRedo } = useHistory(doc, canWrite);
   // Mirro AI: editors and owners can start jobs; everyone who opens the board sees the results through the normal sync.
   const canUseAi = can(role, 'ai.run') && !fatal && !resetting;
-  useEffect(() => { if (!canWrite) setVoiceOpen(false); }, [canWrite]); // the voice panel (and its microphone) goes with the edit role
+  useEffect(() => { if (!canWrite) { setVoiceOpen(false); setTemplatesOpen(false); } }, [canWrite]); // the voice panel (and its microphone) goes with the edit role
   const ai = useAiJobs(board.id, { enabled: canUseAi && secondary, panelOpen: aiOpen });
 
   // ---- Comments (Phase 8): MySQL-backed, polled lightly; never part of the Yjs document or the undo history ------------------------
@@ -279,6 +281,14 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             </Button>
           </div>
         )}
+        {canWrite && (
+          <div className="hidden shrink-0 2xl:block">
+            <Button size="sm" variant="secondary" onClick={() => setTemplatesOpen(true)} aria-label="Templates" title="Insert a template" data-testid="template-header-button">
+              <LayoutTemplate size={15} aria-hidden="true" />
+              <span>Templates</span>
+            </Button>
+          </div>
+        )}
         {!fatal && (
           <div className="hidden shrink-0 2xl:block">
             <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)} aria-label="Export" title="Export as PNG, SVG or PDF" data-testid="export-button">
@@ -314,6 +324,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
                 ? [
                     { label: commentsOpen ? 'Hide comments' : 'Comments', icon: MessageSquare, badge: comments.counts.open > 0 ? comments.counts.open : null, onSelect: () => setCommentsOpen((v) => !v), testId: 'more-comments' },
                     { label: historyOpen ? 'Hide history' : 'History', icon: History, onSelect: () => setHistoryOpen((v) => !v), testId: 'more-history' },
+                    ...(canWrite ? [{ label: 'Templates…', icon: LayoutTemplate, onSelect: () => setTemplatesOpen(true), testId: 'more-templates' }] : []),
                     { label: 'Export…', icon: FileDown, onSelect: () => setExportOpen(true), testId: 'more-export' },
                   ]
                 : []),
@@ -367,7 +378,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             <CanvasStage key={generation} view={view} doc={doc} canWrite={canWrite} canComment={canComment} userId={userId} history={history} provider={provider} presence={presence} />
             {canWrite && <ContextToolbar view={view} doc={doc} />}
             <CommentMarkers view={view} threads={comments.threads} onOpen={openThread} />
-            <Toolbar canWrite={canWrite} canComment={canComment} voiceOpen={voiceOpen} onVoice={() => setVoiceOpen((v) => !v)} onExport={fatal ? null : () => setExportOpen(true)} />
+            <Toolbar canWrite={canWrite} canComment={canComment} voiceOpen={voiceOpen} onVoice={() => setVoiceOpen((v) => !v)} onExport={fatal ? null : () => setExportOpen(true)} onTemplates={fatal ? null : () => setTemplatesOpen(true)} />
             {voiceOpen && canWrite && <VoicePanel doc={doc} userId={userId} canWrite={canWrite} onClose={closeVoice} />}
             <ZoomControls view={view} />
           </>
@@ -390,6 +401,11 @@ export default function BoardWorkspace({ board, onTitleChange }) {
       {exportOpen && view && !fatal && (
         <Suspense fallback={null}>
           <ExportDialog view={view} boardTitle={board.title} onClose={() => setExportOpen(false)} />
+        </Suspense>
+      )}
+      {templatesOpen && canWrite && view && doc && !fatal && (
+        <Suspense fallback={null}>
+          <TemplatePicker doc={doc} view={view} userId={userId} onClose={() => setTemplatesOpen(false)} />
         </Suspense>
       )}
       {sharing && <ShareDialog boardId={board.id} boardTitle={board.title} onClose={() => setSharing(false)} />}
