@@ -1,20 +1,20 @@
 # Requirements audit (Phase 9A)
 
-Audit date: 2026-12-24. Every row was checked against the code and the tests, not against documentation alone. "Evidence" names tests that exist and that passed in the final run of Phase 9A (see `docs/PROGRESS.md`). Evidence levels: **A** automated test, **M** manual or screenshot, **I** inferred from the implementation, **U** unverified. Local measurements say nothing about a deployed system: **nothing has been deployed**, so every "deployment dependency" below is still open.
+Audit date: 2026-12-24. Every row was checked against the code and the tests, not against documentation alone. "Evidence" names tests that exist and that passed in the final run of Phase 9A (see `docs/PROGRESS.md`). Evidence levels: **A** automated test, **M** manual or screenshot, **I** inferred from the implementation, **U** unverified. The detailed per-requirement sections below are the Phase 9A text; where a later phase changed a status, the line says so and the current-status block that follows is authoritative. Local measurements say nothing about a deployed system by themselves; the production evidence recorded since is listed in the current-status block.
 
-Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and templates) is missing.** All three bonus items are missing (not started on purpose). Deployment, the public repository and the live Gemini check are not done.
+**Current status (2026-12-27).** M1 to M6 are complete. The application is deployed (Render, TiDB Cloud) and these were verified there by the owner: evaluation API 30 of 30 (run 43ac2f); eleven simultaneous authenticated browser contexts (one owner, ten editors) 18 of 18 (run 83b381); offline reconnect regression 9 of 9 (run 5bf16b); 2,000-object performance 15 of 15 harness checks (run ed8734): four of five empty-cache loads under two seconds, median 1.920 s, worst 4.357 s (an earlier run, 675e0d, had a median of 2.38 s and failed); live Gemini two-user collaboration 14 of 14 (run be9c1a: cluster, diagram, summary, undo, redo, permissions, persistence, human edits preserved). Cold-room and cold-start load times were not measured in production. **G1:** export to PNG, SVG and PDF is implemented and committed locally (Phase 11A), not yet deployed or verified in production; **templates are pending (Phase 11B)**. **Bonus:** voice to sticky notes is implemented and a sticky was created through the voice panel on the deployed application, but the complete manual microphone checklist (`docs/VOICE_NOTES.md`) has not been executed; AI critique through comments and two-instance scaling are not implemented.
 
 | ID | Status |
 |---|---|
 | M1 authentication, workspaces, boards, roles, share links | complete |
 | M2 canvas and editing | complete |
 | M3 realtime collaboration, presence, offline | complete (scale limits stated below) |
-| M4 compaction, versions, restore, 2,000-object load | complete; load time verified in production on 2026-12-27 (4 of 5 samples under 2 s, median 1.92 s, worst 4.357 s: see `docs/PROGRESS.md` Phase 9N.1) |
+| M4 compaction, versions, restore, 2,000-object load | complete; load time measured in production on 2026-12-27: 4 of 5 empty-cache samples under 2 s, median 1.920 s, worst 4.357 s (see `docs/PROGRESS.md`, Phase 9N.1); cold-room and cold-start not measured |
 | M5 comments, threads, mentions, notifications | complete |
 | M6 Mirro AI | complete; a two-user live-Gemini session (cluster, diagram, summary, undo, redo, permissions, persistence) passed 14 of 14 in production (Phase 9O) |
-| G1 PNG, SVG, PDF export and templates | **missing** |
+| G1 PNG, SVG, PDF export and templates | export implemented locally in Phase 11A (not deployed); templates **missing** |
 | G2 smooth panning with 2,000 objects | complete locally |
-| Bonus: voice to sticky notes | implemented in Phase 10; verified with a simulated recognizer only, real microphone check pending (`docs/VOICE_NOTES.md`) |
+| Bonus: voice to sticky notes | implemented (Phase 10); deployed and a sticky was created through the voice panel in Chrome; the full manual microphone checklist is not yet executed (`docs/VOICE_NOTES.md`) |
 | Bonus: AI critique through comments, two-instance scaling | missing |
 
 ## M1 Authentication, workspaces, boards, server-enforced roles, share links
@@ -39,8 +39,8 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 - **Implementation:** `realtime/src` (rooms, persistence, gateway), `client/src/realtime/MirroProvider.js` and the IndexedDB outbox, `client/src/presence/`.
 - **Tests:** `tests/integration/realtime-sync.test.js` (12 concurrent WebSocket clients converge), `realtime-ws.test.js`, `realtime-lifecycle.test.js`, `realtime-persistence.test.js`, `mirro-provider.test.js`, `presence.test.js`; e2e `collab.spec.js` ("24. six independent sessions edit the same board concurrently and converge"), `presence.spec.js`, `offline.spec.js` (network loss, reload with unsent edits, hard realtime crash, demoted user's offline edits).
 - **Evidence (A):** convergence with 12 protocol-level clients and six real browsers locally, and eleven independent authenticated browser contexts at the same time in production (run 83b381, 18 of 18); cursors and names in six browsers; offline edits merge on reconnect; acknowledgement only after the MySQL commit.
-- **Limitations:** **ten or more concurrent browsers were not tested**; ten or more editors are covered at the protocol level only (12 clients). Realtime runs as a single writer process per board (see "Realtime scaling" below). There is no global connection cap (only a per-socket message rate, a payload cap and an authentication timeout).
-- **Remaining work:** none required; a 10-browser e2e run would turn the protocol-level evidence into browser evidence (estimated half a day, machine-limited).
+- **Limitations:** at the time of Phase 9A ten or more concurrent browsers had not been tested (historical); this is superseded by the production run with eleven simultaneous authenticated browser contexts (18 of 18, run 83b381). Locally, ten or more editors are covered at the protocol level (12 clients). Realtime runs as a single writer process per board (see "Realtime scaling" below). There is no global connection cap (only a per-socket message rate, a payload cap and an authentication timeout).
+- **Remaining work:** none required (the 10-browser evidence now exists from production).
 - **Deployment dependencies:** a host that keeps WebSockets open (proxy idle timeouts above the 25 s heartbeat), `CORS_ORIGIN` listing the real page origin (WebSocket Origin check), exactly one realtime instance.
 - **Status:** complete (scale claim limited as stated).
 
@@ -49,9 +49,9 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 - **Tests:** `realtime-compaction.test.js`, `durability-phase7.test.js`, `versions-restore.test.js`, `provider-restore.test.js`; e2e `history.spec.js`, `culling.spec.js`, `benchmark.spec.js` (opt-in).
 - **Evidence (A):** compaction on by default; restore is an ordinary update; crashes mid-compaction lose nothing; versions are independent copies. **Measured locally** (production build, headless Edge, software rendering): 2,000 objects load to interactive in 683 ms median of 3 (656 to 738 ms) in Phase 9A; 648 ms in Phase 5, 671 ms in Phase 7 (`docs/PERFORMANCE.md`).
 - **Limitations:** the number is for a local machine with a local database; a hosted database, network latency and a slower CPU will add to it. This paragraph is the Phase 9A state. Since then the target was measured in production (2026-12-27): four of five empty-cache samples were under 2 s (1.73 to 1.99 s), the fifth took 4.357 s, the median was 1.92 s; the cold-room and cold-start cases were not measured. See `docs/PROGRESS.md`, Phase 9N.1.
-- **Remaining work:** re-measure once on the deployed system (Phase 9B).
+- **Remaining work (updated):** the deployed system was measured on 2026-12-27 (see Status); cold-room and cold-start remain unmeasured.
 - **Deployment dependencies:** a MySQL that accepts one snapshot row of about 0.5 MB (about 420 KB for 2,000 objects) and `max_allowed_packet` of at least a few MB (smoke check V3).
-- **Status:** complete locally; deployed performance unverified.
+- **Status:** complete; production load time measured on 2026-12-27 (4 of 5 under 2 s, median 1.920 s, worst 4.357 s); cold-room and cold-start performance unverified.
 
 ## M5 Object comments, threads, mentions, notifications
 - **Implementation:** `server/src/services/commentService.js`, `notificationService.js`, routes `comments.js`, `notifications.js`; `client/src/comments/`, `client/src/notifications/`; migration 0007.
@@ -66,28 +66,28 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 - **Implementation:** `worker/src` (engine, Gemini provider, quota), `realtime/src/ai` (atomic apply, undo and redo), `server/src/routes/ai.js`, `client/src/ai/`, `shared/src/ai`.
 - **Tests:** `tests/unit/ai-worker.test.js`, `history-ai.test.js`, `tests/integration/ai-pipeline.test.js`, `api-ai.test.js`, `durability-phase7.test.js`; e2e `ai.spec.js` (including six browsers converging after an AI operation and its undo). All with the deterministic test provider.
 - **Evidence:** A for the pipeline, progress stages, atomic apply, undo and redo, quota and retry rules; four real Gemini requests were made in Phase 6 (live behaviour checked then, details in `docs/AI_FACILITATOR.md`).
-- **Limitations:** the free tier limits (10 per minute and 400 per day by default) apply; output quality depends on the model; **no real Gemini request was made in Phase 8 or 9A**, so the current key and model were not re-verified; data sent to the free tier may be used by the provider.
-- **Remaining work:** one approved live check on the deployed worker (smoke V5, one request).
+- **Limitations:** the free tier limits (10 per minute and 400 per day by default) apply; output quality depends on the model; no real Gemini request was made in Phase 8 or 9A (historical); the deployed worker was then exercised with live Gemini in the Phase 9O production run (14 of 14); data sent to the free tier may be used by the provider.
+- **Remaining work:** none required; the live check was done in Phase 9O (three model requests when nothing fails).
 - **Deployment dependencies:** an always-on worker process, `GEMINI_API_KEY`, `GEMINI_MODEL`, region availability of the free tier.
-- **Status:** complete locally; live deployment unverified.
+- **Status:** complete; live two-user collaboration verified in production (run be9c1a, 14 of 14).
 
 ## G1 PNG, SVG, PDF export and templates
-- **Implementation:** none. No export code, no templates (checked by searching the client for canvas export, `toDataURL`, PDF libraries and template code).
-- **Tests:** none.
-- **Remaining work:** PNG via the Konva stage (`toDataURL`), SVG by serialising objects, PDF through a small client library, and a handful of built-in templates created as normal objects. Estimated 1.5 to 2 days including tests. Not started on purpose (the Phase 9A brief forbids optional features).
-- **Deployment dependencies:** none.
-- **Status:** **missing**.
+- **Export (Phase 11A, implemented):** `client/src/export/` (SVG builder, PNG and PDF from it, dialog), opened from the left toolbar, the board header on very wide screens, or the More menu on phones. Entire board or selected objects; all six object types; made entirely in the browser; the code is loaded only when the dialog opens. Details, limits and safeguards: `docs/CANVAS.md` section 15.
+- **Tests:** `tests/unit/export-svg.test.js`, `export-pdf-raster.test.js`; e2e `export.spec.js` (real downloads decoded and sampled, 2,000-object board, selection, empty board, cancel, viewer access, phone layout).
+- **Not verified:** production (not deployed); PDF text is not selectable (the PDF holds a picture of the board; SVG is the vector format).
+- **Templates:** not implemented (no template code exists).
+- **Status:** export **implemented locally**; templates **missing**.
 
 ## G2 Smooth panning with 2,000 objects
 - **Implementation:** viewport culling and level of detail (`client/src/canvas/culling.js`), layer split.
 - **Tests / evidence (A, local):** `benchmark.spec.js` (opt-in): average pan frame 16.7 ms (the display limit) with 2,051 objects both normally (90 to 92 mounted) and zoomed out (all mounted); drag and resize 16.7 ms. Phase 9A numbers: `docs/PERFORMANCE.md` section 11.
-- **Limitations:** headless software rendering at 60 Hz caps the metric; real hardware and a deployed system were not measured.
-- **Status:** complete locally.
+- **Limitations:** headless software rendering at 60 Hz caps the metric; real hardware was not measured. In the production performance run (ed8734) panning averaged 16.7 ms and zooming 16.8 ms per frame with no long tasks (also display-limited).
+- **Status:** complete locally; confirmed in the production run.
 
 ## Bonus items
 | Item | Status | Notes |
 |---|---|---|
-| Voice to sticky notes | implemented (Phase 10) | microphone button for owners and editors, editable transcript, one undoable sticky per confirmed transcript; uses the browser's SpeechRecognition (Chrome, Edge, Safari prefixed; not Firefox). Automated tests use a simulated recognizer; **real recognition is not yet verified** (manual checklist in `docs/VOICE_NOTES.md`). |
+| Voice to sticky notes | implemented (Phase 10); a sticky was created through the voice panel on the deployed application | microphone button for owners and editors, editable transcript, one undoable sticky per confirmed transcript; uses the browser's SpeechRecognition (Chrome, Edge, Safari prefixed; not Firefox). Automated tests use a simulated recognizer; the complete manual microphone checklist in `docs/VOICE_NOTES.md` has **not** been executed. |
 | AI system design critique through comments | missing | comments exist (M5) and AI jobs exist (M6), so the pieces are present, the feature is not |
 | Realtime scaling across two server instances | missing | the architecture is deliberately single-writer per board (one authoritative Y.Doc in one process, fenced by the `board_updates` primary key). Two instances need cross-instance fan-out (for example Redis, which is excluded by the project rules, or MySQL polling) and board ownership routing. Not started |
 

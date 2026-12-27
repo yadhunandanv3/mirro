@@ -1,5 +1,5 @@
-import { ArrowLeft, Download, History, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Download, FileDown, History, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { can } from '@mirro/shared/roles';
 import { redoAiJob, undoAiJob } from '../../ai/aiApi.js';
@@ -35,6 +35,9 @@ import HistoryButtons from './HistoryButtons.jsx';
 import StatusPills from './StatusPills.jsx';
 import Toolbar from './Toolbar.jsx';
 import ZoomControls from './ZoomControls.jsx';
+
+// the export code (SVG, PNG and PDF writers) is loaded only when somebody opens the Export dialog, so it never adds to the board's start-up
+const ExportDialog = lazy(() => import('../../export/ExportDialog.jsx'));
 
 /** Save the recovery copy (the board as this device had it before a restore was merged, including unsynced work) as a JSON file. */
 async function downloadRecovery(provider) {
@@ -92,6 +95,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const [dismissed, setDismissed] = useState(0);
   const [aiOpen, setAiOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const closeVoice = useCallback(() => setVoiceOpen(false), []);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -275,6 +279,14 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             </Button>
           </div>
         )}
+        {!fatal && (
+          <div className="hidden shrink-0 2xl:block">
+            <Button size="sm" variant="secondary" onClick={() => setExportOpen(true)} aria-label="Export" title="Export as PNG, SVG or PDF" data-testid="export-button">
+              <FileDown size={15} aria-hidden="true" />
+              <span>Export</span>
+            </Button>
+          </div>
+        )}
         {canUseAi && (
           <Button size="sm" variant={aiOpen ? 'primary' : 'secondary'} onClick={() => setAiOpen((v) => !v)} aria-pressed={aiOpen} aria-label="Mirro AI" title="Mirro AI" data-testid="ai-button" data-active={ai.active ? 'true' : 'false'} className="w-8 px-0! sm:w-auto sm:px-2! xl:px-3!">
             <span className="relative flex">
@@ -302,6 +314,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
                 ? [
                     { label: commentsOpen ? 'Hide comments' : 'Comments', icon: MessageSquare, badge: comments.counts.open > 0 ? comments.counts.open : null, onSelect: () => setCommentsOpen((v) => !v), testId: 'more-comments' },
                     { label: historyOpen ? 'Hide history' : 'History', icon: History, onSelect: () => setHistoryOpen((v) => !v), testId: 'more-history' },
+                    { label: 'Export…', icon: FileDown, onSelect: () => setExportOpen(true), testId: 'more-export' },
                   ]
                 : []),
             ]}
@@ -354,7 +367,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             <CanvasStage key={generation} view={view} doc={doc} canWrite={canWrite} canComment={canComment} userId={userId} history={history} provider={provider} presence={presence} />
             {canWrite && <ContextToolbar view={view} doc={doc} />}
             <CommentMarkers view={view} threads={comments.threads} onOpen={openThread} />
-            <Toolbar canWrite={canWrite} canComment={canComment} voiceOpen={voiceOpen} onVoice={() => setVoiceOpen((v) => !v)} />
+            <Toolbar canWrite={canWrite} canComment={canComment} voiceOpen={voiceOpen} onVoice={() => setVoiceOpen((v) => !v)} onExport={fatal ? null : () => setExportOpen(true)} />
             {voiceOpen && canWrite && <VoicePanel doc={doc} userId={userId} canWrite={canWrite} onClose={closeVoice} />}
             <ZoomControls view={view} />
           </>
@@ -374,6 +387,11 @@ export default function BoardWorkspace({ board, onTitleChange }) {
       )}
       </div>
 
+      {exportOpen && view && !fatal && (
+        <Suspense fallback={null}>
+          <ExportDialog view={view} boardTitle={board.title} onClose={() => setExportOpen(false)} />
+        </Suspense>
+      )}
       {sharing && <ShareDialog boardId={board.id} boardTitle={board.title} onClose={() => setSharing(false)} />}
     </div>
   );

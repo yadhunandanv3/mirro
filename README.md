@@ -16,6 +16,7 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 * **Realtime collaboration:** live cursors, selections and avatars; concurrent edits converge (Yjs).
 * **Offline work:** edits made offline are stored in the browser and merged on reconnect.
 * **AI facilitator:** cluster sticky notes, generate a diagram from text, summarise a board; every AI change is one undoable step.
+* **Export:** PNG, SVG and PDF of the entire board or of the selected objects, made in the browser (no upload). See [`docs/CANVAS.md`](docs/CANVAS.md) section 15.
 * **Voice to sticky notes (bonus):** a microphone button for owners and editors; speak, check or edit the transcript, and confirm to create one sticky note at the middle of your view. Uses the browser's own speech recognition (Chrome, Edge, Safari; not Firefox), which may send audio to the browser vendor; Mirro stores no audio. See [`docs/VOICE_NOTES.md`](docs/VOICE_NOTES.md).
 * **Version history:** automatic and manual versions, restore with a safety copy.
 * **Comments:** anchored threads, replies, `@mentions`, resolve, and a notification bell.
@@ -192,7 +193,7 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 **Version history.** Versions are full copies independent of the update log (automatic versions are kept up to 20, manual up to 50). Restoring is an ordinary Yjs update against the current document, computed on a fork and committed with a "before restore" safety version, so connected users see it live and it can be undone. A background compaction keeps the update log small. See [`docs/VERSION_HISTORY.md`](docs/VERSION_HISTORY.md).
 
 ## Known limitations
-* Not implemented: PNG/SVG/PDF export, templates, AI design critique through comments, multi-instance realtime scaling.
+* Not implemented: templates, AI design critique through comments, multi-instance realtime scaling.
 * **Production verification (owner-run against the deployed build):** evaluation API 30 of 30 and eleven simultaneous users 18 of 18 (both at commit `f3a2ee3`), offline reconnect regression 9 of 9 (`f3a2ee3`), 2,000-object performance 15 of 15 (commit `48f4278`). The AI facilitator in a two-user session against live Gemini (cluster, diagram, summary, undo and redo, permissions, persistence, preserved human edits) passed 14 of 14 in production (run be9c1a). Not verified in production: load time with a cold server room or a cold Render start, and the full browser suite against the hosted database. `docs/DEPLOYMENT.md` has the checklist.
 * One realtime process per deployment (single writer per board); no horizontal scaling.
 * Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
