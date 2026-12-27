@@ -14,7 +14,8 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 | M6 Mirro AI | complete; a two-user live-Gemini session (cluster, diagram, summary, undo, redo, permissions, persistence) passed 14 of 14 in production (Phase 9O) |
 | G1 PNG, SVG, PDF export and templates | **missing** |
 | G2 smooth panning with 2,000 objects | complete locally |
-| Bonus: voice, AI critique through comments, two-instance scaling | missing |
+| Bonus: voice to sticky notes | implemented in Phase 10; verified with a simulated recognizer only, real microphone check pending (`docs/VOICE_NOTES.md`) |
+| Bonus: AI critique through comments, two-instance scaling | missing |
 
 ## M1 Authentication, workspaces, boards, server-enforced roles, share links
 - **Implementation:** `server/src/routes/auth.js`, `workspaces.js`, `boards.js`, `share.js`; services in `server/src/services/`; role table `shared/src/roles`; access resolution `shared/src/access`; client `client/src/pages`, `components`, `stores/authStore.js`.
@@ -86,7 +87,7 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 ## Bonus items
 | Item | Status | Notes |
 |---|---|---|
-| Voice to sticky notes | missing | nothing implemented |
+| Voice to sticky notes | implemented (Phase 10) | microphone button for owners and editors, editable transcript, one undoable sticky per confirmed transcript; uses the browser's SpeechRecognition (Chrome, Edge, Safari prefixed; not Firefox). Automated tests use a simulated recognizer; **real recognition is not yet verified** (manual checklist in `docs/VOICE_NOTES.md`). |
 | AI system design critique through comments | missing | comments exist (M5) and AI jobs exist (M6), so the pieces are present, the feature is not |
 | Realtime scaling across two server instances | missing | the architecture is deliberately single-writer per board (one authoritative Y.Doc in one process, fenced by the `board_updates` primary key). Two instances need cross-instance fan-out (for example Redis, which is excluded by the project rules, or MySQL polling) and board ownership routing. Not started |
 

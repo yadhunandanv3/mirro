@@ -19,9 +19,10 @@ function createInFrame(doc, input, origin, userId) {
   return id;
 }
 
-export function createSticky(doc, point, { userId, origin } = {}) {
+/** A sticky note centred on `point`. `text` (used by voice notes) is part of the same transaction, so one note is one undo step. */
+export function createSticky(doc, point, { userId, origin, text = '' } = {}) {
   const d = OBJECT_DEFAULTS.sticky;
-  return createInFrame(doc, { type: 'sticky', x: Math.round(point.x - d.w / 2), y: Math.round(point.y - d.h / 2), fill: STICKY_COLOR, text: '' }, origin ?? localOrigin('create-sticky'), userId);
+  return createInFrame(doc, { type: 'sticky', x: Math.round(point.x - d.w / 2), y: Math.round(point.y - d.h / 2), fill: STICKY_COLOR, text }, origin ?? localOrigin('create-sticky'), userId);
 }
 
 export function createRect(doc, rect, { userId, origin } = {}) {

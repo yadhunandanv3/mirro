@@ -1,5 +1,5 @@
 import { ArrowLeft, Download, History, MessageSquare, MoreHorizontal, Share2, ShieldAlert, Sparkles, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { can } from '@mirro/shared/roles';
 import { redoAiJob, undoAiJob } from '../../ai/aiApi.js';
@@ -20,6 +20,7 @@ import { useHistory } from '../../canvas/useHistory.js';
 import { installE2EBoard } from '../../e2e/helpers.js';
 import { useBoardSession } from '../../realtime/useBoardSession.js';
 import { useAuthStore } from '../../stores/authStore.js';
+import VoicePanel from '../../voice/VoicePanel.jsx';
 import ShareDialog from '../dialogs/ShareDialog.jsx';
 import Button from '../ui/Button.jsx';
 import Menu from '../ui/Menu.jsx';
@@ -90,6 +91,8 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const [sharing, setSharing] = useState(false);
   const [dismissed, setDismissed] = useState(0);
   const [aiOpen, setAiOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const closeVoice = useCallback(() => setVoiceOpen(false), []);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -123,6 +126,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const { history, canUndo, canRedo } = useHistory(doc, canWrite);
   // Mirro AI: editors and owners can start jobs; everyone who opens the board sees the results through the normal sync.
   const canUseAi = can(role, 'ai.run') && !fatal && !resetting;
+  useEffect(() => { if (!canWrite) setVoiceOpen(false); }, [canWrite]); // the voice panel (and its microphone) goes with the edit role
   const ai = useAiJobs(board.id, { enabled: canUseAi && secondary, panelOpen: aiOpen });
 
   // ---- Comments (Phase 8): MySQL-backed, polled lightly; never part of the Yjs document or the undo history ------------------------
@@ -350,7 +354,8 @@ export default function BoardWorkspace({ board, onTitleChange }) {
             <CanvasStage key={generation} view={view} doc={doc} canWrite={canWrite} canComment={canComment} userId={userId} history={history} provider={provider} presence={presence} />
             {canWrite && <ContextToolbar view={view} doc={doc} />}
             <CommentMarkers view={view} threads={comments.threads} onOpen={openThread} />
-            <Toolbar canWrite={canWrite} canComment={canComment} />
+            <Toolbar canWrite={canWrite} canComment={canComment} voiceOpen={voiceOpen} onVoice={() => setVoiceOpen((v) => !v)} />
+            {voiceOpen && canWrite && <VoicePanel doc={doc} userId={userId} canWrite={canWrite} onClose={closeVoice} />}
             <ZoomControls view={view} />
           </>
         ) : (

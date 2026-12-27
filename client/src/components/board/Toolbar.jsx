@@ -1,4 +1,4 @@
-import { ArrowUpRight, Circle, Frame, Hand, MessageSquarePlus, MousePointer2, Square, StickyNote, Type } from 'lucide-react';
+import { ArrowUpRight, Circle, Frame, Hand, MessageSquarePlus, Mic, MousePointer2, Square, StickyNote, Type } from 'lucide-react';
 import { CREATE_TOOLS, TOOLS, useCanvasStore } from '../../canvas/canvasStore.js';
 
 const ITEMS = [
@@ -14,7 +14,7 @@ const ITEMS = [
 ];
 
 /** Floating tool palette. Tools that change the board are not offered to people who may only view it. */
-export default function Toolbar({ canWrite, canComment = false }) {
+export default function Toolbar({ canWrite, canComment = false, voiceOpen = false, onVoice = null }) {
   const tool = useCanvasStore((s) => s.tool);
   const setTool = useCanvasStore((s) => s.setTool);
   return (
@@ -36,6 +36,23 @@ export default function Toolbar({ canWrite, canComment = false }) {
           </button>
         </div>
       ))}
+      {canWrite && onVoice && (
+        <div className="flex flex-col gap-0.5">
+          <span className="my-0.5 h-px bg-slate-200" aria-hidden="true" />
+          <button
+            type="button"
+            title="Voice note"
+            aria-label="Voice note"
+            aria-pressed={voiceOpen}
+            aria-haspopup="dialog"
+            data-testid="voice-button"
+            onClick={onVoice}
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 ${voiceOpen ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+          >
+            <Mic size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
