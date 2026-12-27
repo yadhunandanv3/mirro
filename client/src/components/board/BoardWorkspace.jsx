@@ -12,6 +12,7 @@ import CommentsPanel from '../../comments/CommentsPanel.jsx';
 import { useCommentsStore } from '../../comments/commentsStore.js';
 import { revealThread } from '../../comments/navigate.js';
 import { useComments } from '../../comments/useComments.js';
+import { api } from '../../lib/api.js';
 import NotificationBell from '../../notifications/NotificationBell.jsx';
 import HistoryPanel from '../../history/HistoryPanel.jsx';
 import { useBoardView, useObjectIds, useProviderStatus } from '../../canvas/hooks.js';
@@ -93,20 +94,36 @@ export default function BoardWorkspace({ board, onTitleChange }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [params, setParams] = useSearchParams();
 
+  // Startup order (Phase 9N.1): the board itself (realtime sync) comes first. Comments, AI jobs, notifications and the "visited" mark are secondary: they
+  // start once the board is synchronised (or after 5 s at the latest), so they do not compete with the sync for the server and its database connections.
+  const [secondary, setSecondary] = useState(false);
+  useEffect(() => {
+    if (secondary) return undefined;
+    if (status?.synced || status?.fatal) {
+      setSecondary(true);
+      return undefined;
+    }
+    const t = setTimeout(() => setSecondary(true), 5000);
+    return () => clearTimeout(t);
+  }, [secondary, status?.synced, status?.fatal]);
+  useEffect(() => {
+    if (secondary) api(`/api/boards/${board.id}/visit`, { method: 'POST' }).catch(() => {});
+  }, [secondary, board.id]);
+
   const role = status?.role ?? board.role;
   const authUser = useAuthStore((s) => s.user);
   const me = authUser ? { id: authUser.id, name: authUser.name, color: authUser.color, role } : null;
   const onlineCount = new Set([...(presenceNow.users ?? []).map((u) => u.id), ...(me ? [me.id] : [])]).size || 1;
   // Comments are polled from MySQL. Only an HTTP 403 for THIS board (never a network error, a 5xx, or an answer about another board) means the server no longer lets this user in. The realtime connection normally says the
   // same (a 4403 close) and ends in `fatal`, but the page must not keep offering the board when only the REST side noticed (production QA, P23).
-  const comments = useComments(board.id, { enabled: Boolean(role) && !status?.fatal, fast: commentsOpen });
+  const comments = useComments(board.id, { enabled: Boolean(role) && !status?.fatal && secondary, fast: commentsOpen });
   const fatal = status?.fatal ?? (comments.error === 'forbidden' && comments.boardId === board.id ? 'forbidden' : null);
   const canWrite = can(role, 'object.write') && !fatal && !resetting;
 
   const { history, canUndo, canRedo } = useHistory(doc, canWrite);
   // Mirro AI: editors and owners can start jobs; everyone who opens the board sees the results through the normal sync.
   const canUseAi = can(role, 'ai.run') && !fatal && !resetting;
-  const ai = useAiJobs(board.id, { enabled: canUseAi, panelOpen: aiOpen });
+  const ai = useAiJobs(board.id, { enabled: canUseAi && secondary, panelOpen: aiOpen });
 
   // ---- Comments (Phase 8): MySQL-backed, polled lightly; never part of the Yjs document or the undo history ------------------------
   const canComment = can(role, 'comment.create') && !fatal && !resetting;
@@ -236,7 +253,7 @@ export default function BoardWorkspace({ board, onTitleChange }) {
         <span className="hidden shrink-0 md:inline-flex">
           <RoleBadge role={role} />
         </span>
-        <NotificationBell currentBoardId={board.id} onOpenHere={openFromNotification} />
+        <NotificationBell currentBoardId={board.id} onOpenHere={openFromNotification} enabled={secondary} />
         {!fatal && (
           <div className="hidden shrink-0 md:block">
           <Button size="sm" variant={commentsOpen ? 'primary' : 'secondary'} onClick={() => setCommentsOpen((v) => !v)} aria-pressed={commentsOpen} aria-label="Comments" title="Comments" data-testid="comments-button" className="px-2! xl:px-3!">

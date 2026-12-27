@@ -164,6 +164,9 @@ export function createRealtimeServer({ config, db, probeDatabase, logger, versio
       const auth = await authenticate({ db, config }, { token: message.token, boardId: message.boardId });
       if (conn.state !== 'authenticating' || !conn.open) return undefined;
 
+      // The restore generation (a plain read of the board row) runs while the room is acquired. At most two database statements run at the same time here
+      // (the pool keeps two idle connections: a third at once would open a new connection, which costs more than it saves).
+      const generationRead = db.execute('SELECT restore_generation FROM boards WHERE id = ?', [message.boardId]).catch(() => null);
       let room = null;
       for (let attempt = 0; attempt < 3 && !room; attempt++) {
         const candidate = await registry.acquire(message.boardId);
@@ -184,7 +187,7 @@ export function createRealtimeServer({ config, db, probeDatabase, logger, versio
       // past it; evaluation connections end at that time unless the client sends {t:'reauth', token}.
       // The restore generation is part of the handshake: a client that missed the informational `restored` message (offline, asleep,
       // reconnecting) still learns that the board was restored since it last looked.
-      const [[gen]] = await db.execute('SELECT restore_generation FROM boards WHERE id = ?', [message.boardId]);
+      const [[gen]] = (await generationRead) ?? (await db.execute('SELECT restore_generation FROM boards WHERE id = ?', [message.boardId]));
       conn.sendJson({ t: WS_MSG.READY, role: conn.role, userId: conn.user.id, color: conn.user.color, expiresAt: conn.tokenExpMs, sessionBound: Boolean(conn.sid), restoreGeneration: Number(gen?.restore_generation ?? 0) });
       room.sendInitialAwareness(conn);
       logger.info('ws ready', { id: conn.id, boardId: conn.boardId, role: conn.role });

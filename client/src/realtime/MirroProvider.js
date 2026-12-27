@@ -5,6 +5,7 @@ import * as syncProtocol from 'y-protocols/sync';
 import { can } from '@mirro/shared/roles';
 import { WS_BINARY_TAG, WS_CLOSE, WS_MSG } from '@mirro/shared/protocol';
 import { frame, encodeClientUpdate } from './frames.js';
+import { takeEarlySocket } from './earlySocket.js';
 import { listObjects } from '@mirro/shared/doc';
 import { RECOVERY_ORIGIN, REMOTE_ORIGIN } from './origins.js';
 
@@ -251,20 +252,27 @@ export class MirroProvider {
     if (this._destroyed || gen !== this._gen || !this._wantConnected) return;
     if (!token) return this._fatal('session_expired');
 
+    // The very first connection of a page opened on this board may already be on its way (see earlySocket.js): use it, with what it has received so far.
+    const early = this._status.attempt === 0 ? takeEarlySocket({ boardId: this.boardId, token, url: this.url, WebSocketImpl: this.WebSocketImpl }) : null;
     let ws;
-    try {
-      ws = new this.WebSocketImpl(this.url);
-    } catch {
-      return this._scheduleRetry();
+    if (early) {
+      ws = early.ws;
+    } else {
+      try {
+        ws = new this.WebSocketImpl(this.url);
+      } catch {
+        return this._scheduleRetry();
+      }
     }
     ws.binaryType = 'arraybuffer';
     this._ws = ws;
     this._conn = { gen, ready: false, step2Sent: false, covered: 0, handshakeRejected: false, sawError: null };
-    ws.onopen = () => {
+    const sendAuth = () => {
       if (gen !== this._gen) return;
       this._set({ conn: 'authenticating' });
       ws.send(JSON.stringify({ t: WS_MSG.AUTH, token, boardId: this.boardId }));
     };
+    ws.onopen = sendAuth;
     ws.onmessage = (event) => {
       if (gen === this._gen) this._onMessage(event);
     };
@@ -276,6 +284,12 @@ export class MirroProvider {
     ws.onerror = () => {
       if (gen === this._gen && this._ws === ws && ws.readyState !== 1) this._onClose({ code: 1006 });
     };
+    if (early) {
+      // The authentication message was already sent by the early connection; replay what the server has said so far, in order.
+      this._set({ conn: 'authenticating' });
+      for (const event of early.queue) if (gen === this._gen && this._ws === ws) this._onMessage(event);
+      if (ws.readyState > 1 && gen === this._gen && this._ws === ws) this._onClose({ code: early.closed ? 1006 : 1000 });
+    }
   }
 
   _closeSocket() {

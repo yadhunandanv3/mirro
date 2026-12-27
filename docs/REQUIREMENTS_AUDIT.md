@@ -91,5 +91,5 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 | Realtime scaling across two server instances | missing | the architecture is deliberately single-writer per board (one authoritative Y.Doc in one process, fenced by the `board_updates` primary key). Two instances need cross-instance fan-out (for example Redis, which is excluded by the project rules, or MySQL polling) and board ownership routing. Not started |
 
 ## Cross-cutting facts
-- **Deployed:** no. **Public repository:** not created (and `D:\mirro` is not a git repository). **Billing:** none.
+- **Deployed / public repository (state at the audit, 2026-12-24; superseded):** the application was not deployed and no repository existed then. Both exist now: see the README and `docs/PROGRESS.md` (Phases 9C to 9K). **Billing:** none.
 - **Tests at the end of Phase 9A:** see `docs/PROGRESS.md` for the exact counts of the final run.

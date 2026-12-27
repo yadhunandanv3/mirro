@@ -1,4 +1,5 @@
 import { useAuthStore } from '../stores/authStore.js';
+import { boardIdOfPath, prefetchBoard } from './boardPrefetch.js';
 import { API_URL } from './config.js';
 
 /**
@@ -52,13 +53,19 @@ async function evalEnabled() {
 
 /** Try to start an evaluation session from a token. Resolves true when the store now holds an evaluation user. */
 export async function startEvalSession(token, win = window) {
-  if (!token || !(await evalEnabled())) {
+  // The configuration check and the identity request are independent: they run at the same time (they used to run one after the other).
+  const [enabled, meResult] = token
+    ? await Promise.all([
+        evalEnabled(),
+        fetch(`${API_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      ])
+    : [false, null];
+  if (!token || !enabled) {
     forgetEvalToken(win);
     return false;
   }
   try {
-    const res = await fetch(`${API_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
-    const user = res.ok ? (await res.json()).user : null;
+    const user = meResult?.ok ? (await meResult.json()).user : null;
     if (user?.kind !== 'eval') throw new Error('not an evaluation token');
     win.sessionStorage.setItem(EVAL_STORAGE_KEY, token);
     useAuthStore.getState().setSession({ user, accessToken: token });
@@ -79,6 +86,8 @@ export async function initSession(restoreSession, win = window) {
     stored = null;
   }
   const token = fromFragment ?? stored;
+  const boardId = token ? boardIdOfPath(win.location.pathname) : null;
+  if (boardId) prefetchBoard(boardId, token); // starts with the other startup requests; BoardPage uses it, or falls back to the normal request
   if (token && (await startEvalSession(token, win))) return true;
   return restoreSession();
 }

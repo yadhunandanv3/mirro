@@ -16,6 +16,12 @@ export async function listSnapshots(db, boardId, limit = 5) {
   return rows.map((r) => ({ id: r.id, up_to_seq: Number(r.up_to_seq), state: r.state }));
 }
 
+/** The snapshot at position `offset` (0 = newest) with its state bytes, or null. One row at a time: loading a room needs only the newest. */
+export async function snapshotAt(db, boardId, offset) {
+  const [rows] = await db.execute(`SELECT id, up_to_seq, state FROM board_snapshots WHERE board_id = ? ORDER BY up_to_seq DESC LIMIT 1 OFFSET ${int(offset)}`, [boardId]);
+  return rows[0] ? { id: rows[0].id, up_to_seq: Number(rows[0].up_to_seq), state: rows[0].state } : null;
+}
+
 /** Snapshot ids and watermarks only (no state bytes), newest first. */
 export async function listSnapshotMeta(db, boardId) {
   const [rows] = await db.execute('SELECT id, up_to_seq FROM board_snapshots WHERE board_id = ? ORDER BY up_to_seq DESC', [boardId]);

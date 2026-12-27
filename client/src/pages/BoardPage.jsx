@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { EmptyState, ErrorState, Logo, Spinner } from '../components/ui/misc.jsx';
 import { useAsync } from '../hooks/useAsync.js';
 import { api } from '../lib/api.js';
+import { takePrefetchedBoard } from '../lib/boardPrefetch.js';
 
 // The canvas (Konva, Yjs) is loaded only when a board is opened, so the dashboard and sign-in pages stay small.
 const BoardWorkspace = lazy(() => import('../components/board/BoardWorkspace.jsx'));
@@ -11,7 +12,8 @@ const BoardWorkspace = lazy(() => import('../components/board/BoardWorkspace.jsx
 /** The board page: loads the board's metadata (which also enforces access) and then opens the collaborative workspace. */
 export default function BoardPage() {
   const { boardId } = useParams();
-  const { data, error, loading, reload } = useAsync(() => api(`/api/boards/${boardId}`), [boardId]);
+  // The metadata request may already be on its way (evaluation address): use it once; if it failed, ask normally (the server decides access either way).
+  const { data, error, loading, reload } = useAsync(() => takePrefetchedBoard(boardId)?.catch(() => api(`/api/boards/${boardId}`)) ?? api(`/api/boards/${boardId}`), [boardId]);
   const [renamed, setRenamed] = useState(null);
   const board = data?.board;
   const title = renamed ?? board?.title;
@@ -20,7 +22,6 @@ export default function BoardPage() {
   useEffect(() => {
     if (!board) return undefined;
     document.title = `${title ?? board.title} · Mirro`;
-    api(`/api/boards/${boardId}/visit`, { method: 'POST' }).catch(() => {});
     return () => {
       document.title = 'Mirro';
     };

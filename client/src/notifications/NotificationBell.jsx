@@ -21,8 +21,8 @@ function headline(n) {
  * person can no longer open, so such a notification shows only a neutral line.
  * `onOpenHere(n)` lets a board that is already open handle its own notification without a page change.
  */
-export default function NotificationBell({ currentBoardId = null, onOpenHere }) {
-  const { notifications, unreadCount, loaded, error, refresh, markRead } = useNotifications();
+export default function NotificationBell({ currentBoardId = null, onOpenHere, enabled = true }) {
+  const { notifications, unreadCount, loaded, error, refresh, markRead } = useNotifications({ enabled });
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const navigate = useNavigate();

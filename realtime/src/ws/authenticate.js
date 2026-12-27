@@ -35,6 +35,11 @@ export async function authenticate({ db, config }, { token, boardId }) {
     throw err;
   }
 
+  // The board lookup only needs the user id that the (signature-checked) token names; it runs at the same time as the user or session check
+  // instead of after it. Its result is used only when that check succeeds and names the same user, so the order of the outcomes is unchanged.
+  const earlyAccess = UUID.test(boardId) && typeof payload.userId === 'string' ? getBoardAccess(db, payload.userId, boardId) : null;
+  earlyAccess?.catch(() => {}); // a failure is reported when (and only when) the result is awaited below
+
   let user;
   let sid = null;
   let expiresAtMs = null;
@@ -53,7 +58,7 @@ export async function authenticate({ db, config }, { token, boardId }) {
   }
 
   if (!UUID.test(boardId)) throw new AuthFailure(WS_CLOSE.BOARD_NOT_FOUND, 'board_not_found', 'Board not found');
-  const access = await getBoardAccess(db, user.id, boardId);
+  const access = earlyAccess && user.id === payload.userId ? await earlyAccess : await getBoardAccess(db, user.id, boardId);
   if (!access.exists || access.deleted) throw new AuthFailure(WS_CLOSE.BOARD_NOT_FOUND, 'board_not_found', 'Board not found');
   if (!access.role || !can(access.role, 'board.read')) throw new AuthFailure(WS_CLOSE.FORBIDDEN, 'forbidden', 'You do not have access to this board');
   return { user: { id: user.id, name: user.display_name, color: user.color }, sid, expiresAtMs, tokenExpMs: payload.exp * 1000, role: access.role };

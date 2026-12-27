@@ -23,13 +23,19 @@ const ROW_BATCH = 500;
  *            usedSnapshot: boolean, skippedSnapshots: number, gap: boolean, pendingStructs: boolean}}
  */
 export async function replayBoard(db, boardId, { upToSeq = Infinity, log } = {}) {
-  const snapshots = await store.listSnapshots(db, boardId, 5);
-  const eligible = snapshots.filter((s) => s.up_to_seq <= upToSeq);
-
+  // Snapshots are read ONE AT A TIME, newest first: a room normally needs only the newest, and each snapshot is the whole board (hundreds of kilobytes
+  // for a large one), so fetching the older ones as well (the earlier code read up to five at once) only added transfer time on a hosted database.
   let doc = null;
   let baseSeq = 0;
   let skipped = 0;
-  for (const s of eligible) {
+  let eligibleSeen = 0;
+  let snapshotMax = 0;
+  for (let offset = 0; offset < 5; offset++) {
+    const s = await store.snapshotAt(db, boardId, offset);
+    if (!s) break;
+    if (offset === 0) snapshotMax = s.up_to_seq;
+    if (s.up_to_seq > upToSeq) continue; // newer than the requested watermark: not eligible
+    eligibleSeen++;
     try {
       const candidate = new Y.Doc({ gc: true });
       Y.applyUpdate(candidate, new Uint8Array(s.state));
@@ -42,7 +48,7 @@ export async function replayBoard(db, boardId, { upToSeq = Infinity, log } = {})
     }
   }
   if (!doc) {
-    if (eligible.length > 0) throw new LoadError(`all ${eligible.length} snapshot(s) of board ${boardId} are unreadable`);
+    if (eligibleSeen > 0) throw new LoadError(`all ${eligibleSeen} snapshot(s) of board ${boardId} are unreadable`);
     doc = new Y.Doc({ gc: true });
   }
 
@@ -55,6 +61,7 @@ export async function replayBoard(db, boardId, { upToSeq = Infinity, log } = {})
   for (;;) {
     const batch = await store.listUpdates(db, boardId, after, upToSeq, ROW_BATCH);
     if (batch.length === 0) break;
+    const lastBatch = batch.length < ROW_BATCH; // a short batch is the last one: no extra query to find that out
     for (const row of batch) {
       if (row.seq !== expected) {
         gap = true;
@@ -72,12 +79,12 @@ export async function replayBoard(db, boardId, { upToSeq = Infinity, log } = {})
       rows++;
       bytes += row.data.length;
     }
+    if (lastBatch) break;
   }
   const pendingStructs = doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
   if (gap) log?.warn('gap in the update sequence', { boardId, baseSeq, lastRowSeq });
   if (pendingStructs) log?.warn('document has unresolved dependencies after replay', { boardId });
 
-  const snapshotMax = snapshots.length ? snapshots[0].up_to_seq : 0;
   return {
     doc,
     baseSeq,
@@ -94,8 +101,8 @@ export async function replayBoard(db, boardId, { upToSeq = Infinity, log } = {})
 
 /** Load a board for a room. Also reports the counters the compaction triggers start from. */
 export async function loadBoardState(db, boardId, log) {
-  const r = await replayBoard(db, boardId, { log });
-  const dbMax = await store.maxUpdateSeq(db, boardId);
+  // the highest stored sequence number is a separate read: it runs while the board is replayed (two statements at most at the same time)
+  const [r, dbMax] = await Promise.all([replayBoard(db, boardId, { log }), store.maxUpdateSeq(db, boardId)]);
   return {
     doc: r.doc,
     lastSeq: Math.max(r.maxSeq, dbMax),

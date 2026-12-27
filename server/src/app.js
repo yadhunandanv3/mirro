@@ -13,6 +13,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createBoardRouter } from './routes/boards.js';
 import { createEvalRouter } from './routes/eval.js';
 import { createObjectsRouter } from './routes/objects.js';
+import { compressedStatic } from './lib/staticCompression.js';
 import { createHealthRouter } from './routes/health.js';
 import { createShareRouter } from './routes/share.js';
 import { createWorkspaceRouter } from './routes/workspaces.js';
@@ -117,6 +118,8 @@ export function createApp({ config, probes, logger, version, db, limits, notifie
  */
 function mountClient(app, dir) {
   const root = path.resolve(dir);
+  const isAsset = (file) => file.includes(`${path.sep}assets${path.sep}`);
+  app.use(compressedStatic(root, { cacheControl: (file) => (isAsset(file) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600') }));
   app.use(express.static(root, { index: false, maxAge: '1h', setHeaders: (res, file) => file.includes(`${path.sep}assets${path.sep}`) && res.setHeader('Cache-Control', 'public, max-age=31536000, immutable') }));
   app.get(/^\/(?!(api|internal)(\/|$)).*/, (_req, res, next) => res.sendFile(path.join(root, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }, (err) => err && next()));
 }

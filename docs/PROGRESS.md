@@ -436,7 +436,7 @@ The "throwaway MySQL" is a separate MySQL 8.0 instance on port 3399 from a tempo
 - **Your own MySQL (port 3307):** still no credentials in `.env`, so migrations `0002` and `0003` have not been applied there. Run `npm run db:migrate` after setting `DB_USER` and `DB_PASSWORD`.
 - **Browsers other than Edge:** Playwright ran in the installed Microsoft Edge only (no browser downloads were made).
 - **Automated accessibility audit:** keyboard support, labels, roles and focus handling were implemented and exercised in tests, but no axe-style audit was run.
-- **Production hosting and HTTPS:** nothing is deployed. Cross-site cookie behaviour is still gated by smoke check V8.
+- **Production hosting and HTTPS (at that phase; the application has been deployed since Phase 9E):** nothing was deployed then. Cross-site cookie behaviour is still gated by smoke check V8.
 
 ### Known limitations
 - No password reset, email verification, password change or account deletion (not requested).
@@ -487,7 +487,7 @@ The "throwaway MySQL" was a separate MySQL 8.0 instance started on port 3399 fro
 ### Not verified, and why
 - **Your own MySQL (port 3307):** no credentials are configured, so `db:migrate` and `db:check` have not been run against it. This is the first thing for you to do.
 - **Signal-based graceful shutdown (SIGINT/SIGTERM):** Windows does not deliver these signals to child processes the way Linux does. The shutdown logic (`stop()`: close clients with code 1012, wait, close servers) is covered by an automated test, but the signal handlers themselves have not been exercised on Windows.
-- **Hosting, free tiers, Gemini quota:** nothing is deployed. See `docs/DEPLOYMENT_FEASIBILITY.md`.
+- **Hosting, free tiers, Gemini quota (at that phase; deployed since Phase 9E):** nothing was deployed then. See `docs/DEPLOYMENT_FEASIBILITY.md`.
 - **Playwright:** not configured yet (no browser tests exist until the canvas exists). It is added in the phase that needs it.
 
 ### Deviations from the architecture document (all small)
@@ -677,4 +677,41 @@ The owner-run production run of the Phase 9K harness (136 checks) produced 133 p
 
 **Open points.** The production confirmation of the fix needs a deployment and the focused retest (`-Only offline-focused`). The same-user takeover assumes presence ids are unique per browser document; two tabs have different ids and are not affected.
 
-Status: not deployed and not verified in production; the production focused retest (`-Only offline-focused`) is still required.
+**Production verification (owner-run, 26 December 2026, deployed commit `f3a2ee3`, run `5bf16b`):** the offline-only diagnostic stage passed 9 of 9 on the live deployment: three offline/online cycles, five rapid interruptions, ten bounded interruptions, several pending edits to one note while offline, a partner editing meanwhile, no denied message and no rejection banner, the save pill never showing "Saved" while a note was missing from the server, and identical final state in both browsers and on the server after a refresh. The earlier F23 failures (runs of the preceding commits) are therefore resolved in production for this scenario. Remaining caveat: this run used two accounts and one board; it does not by itself cover a many-user outage.
+
+## Phase 9N: production results of the evaluation, ten-editor and performance runs (owner-run, commit `f3a2ee3`)
+- **Evaluation API:** 30 of 30 checks passed on the live deployment (exact contract, four roles, six object types, isolation, REST and browser agree, persistence).
+- **Eleven simultaneous users (one owner and ten editors):** 18 of 18 passed (presence, cursors, concurrent creation and movement, per-user undo and redo, a same-note conflict, two editors offline and back, refresh).
+- **2,000-object performance:** 12 of 15 passed. The three failures were the mandatory time target: with an empty browser cache the board was synchronised, drawn and interactive in 2291 to 2632 ms (median about 2.38 s), above the required 2 s. Pan and zoom frames were smooth (16.7 ms average, no long tasks); warm loads took about 1.6 s.
+- **Offline-focused run (Phase 9K.2 fix):** 9 of 9 passed in production.
+
+## Phase 9N.1: 2,000-object load time (local work; NOT yet confirmed in production)
+**Method.** A seeded 2,000-object evaluation board is opened by five or more fresh browser contexts (empty cache, empty local storage) through a local latency proxy; the stack is the production build with the database behind a latency proxy (54 ms round trip, pool of 3 as on the host). Times are from navigation start to "all objects in the browser, canvas drawn, connected and saved". The proxy settings (100 ms round trip, 16 Mbit/s) were chosen so that the structure of the production waterfall is reproduced; they run about 20 % slower than the production numbers, so the local figures are a conservative stand-in, not a prediction.
+
+**Waterfall of the starting point (measured locally; the production run showed the same shape: page mounted at 1.07 s, WebSocket ready at 1.65 s, synchronised at 2.3 s):** one serial chain: HTML, then about 1.06 MB of JavaScript and CSS (uncompressed), then `/api/config`, `/api/auth/me` and the board request one after another, then the 469 KB board code chunk, then WebSocket connect, authentication (several database round trips), the room, and the two-step synchronisation. Comments, AI jobs, notifications and the "visited" request started together with the synchronisation and competed with it for the server and its three database connections.
+
+**Changes (all local, none deployed):**
+1. `server/src/lib/staticCompression.js`: Brotli/gzip for the client files (1,036 KB to about 296 KB on the wire), compressed once in the background after start and cached.
+2. `client/src/main.jsx`: the board code chunk starts loading at once on a board address instead of after sign-in and the board request.
+3. `client/src/lib/evalBootstrap.js`, `boardPrefetch.js`, `BoardPage.jsx`: the configuration and identity requests run together, and the board metadata request starts with them (BoardPage uses it once, otherwise asks normally; the server still decides access).
+4. `client/src/realtime/earlySocket.js` and `MirroProvider.js`: the WebSocket (connect, token as the first message, server authentication and room) starts as soon as the sign-in is known and the provider adopts it when the board opens; any mismatch (board, token, closed, age) falls back to the normal connection.
+5. `BoardWorkspace.jsx`, `NotificationBell.jsx`, `BoardPage.jsx`: comments, AI jobs, notifications and the "visited" request start after the board is synchronised (or after 5 s).
+6. `realtime/src/ws/authenticate.js`, `server.js`: the board lookup runs together with the user or session check, and the restore generation is read while the room is acquired (never more than two statements at once, because the pool keeps two idle connections).
+7. `realtime/src/persistence/loader.js`, `store.js`: loading a room reads the newest snapshot only (an older one only if the newer cannot be decoded; the fallback rule, the retained log rows and the failure on an unreadable history are unchanged), skips the extra query that confirmed the last batch (a batch shorter than the page size is the last), and reads the highest sequence number in parallel.
+8. `client/src/stores/authStore.js`: ending the session also closes an unadopted early socket.
+No pool setting, protocol message, permission rule, acknowledgement rule or evaluation contract changed.
+
+**Safety review before the commit.** Compression: Brotli/gzip negotiation honours `q=0`, answers `Vary`, `ETag` (per coding), `Last-Modified` and 304, serves nothing below `/api` or `/internal`, refuses paths outside the client folder, and keeps at most 24 MB of compressed copies (least recently used evicted, a changed file replaces its old copy). Early socket: the token is only ever the first message; the server authenticates and authorises it exactly as for any connection (existing tests for forged, expired, revoked, removed, demoted and wrong-board credentials still pass); it is adopted only for the same board, token and address, otherwise closed; ending the session closes it. Loader: unit tests with a database stand-in cover every row at batch edges, fallback to the previous snapshot plus its log, failure when no snapshot is readable or rows are missing, and the watermark rules.
+
+**Measurement method (identical before and after).** Both sides were measured with the same tool and the same in-page timer: a fresh browser context for every run (empty HTTP cache and storage), the same board, the same latency profile. A run ends ("interactive") only when ALL of these hold: the page reports synchronised with exactly 2,000 objects, the canvas has drawn content (at least 5 % of a 24-point sample grid shows ink; the sampling starts only after the objects are available), the connection indicator says connected and the save indicator says saved. An incomplete canvas is never counted as loaded. The four situations below are kept apart because they are different things; all four use a fresh browser cache.
+
+| Situation (fresh browser cache each time) | Before | After |
+|---|---|---|
+| Server running, board room already loaded in memory (the headline figure; 24 runs per side) | 2.83 to 2.87 s median | 1.73 to 1.80 s median (range 1.71 to 1.90 s) |
+| Server running, room NOT loaded (board idle longer than the room idle time; test setting 10 s) | not measured | about 2.0 to 2.2 s (5 runs) |
+| Fresh server process, first load ever (room and code paths cold) | about 3.6 to 4.5 s (first load after each start, 2 starts) | about 2.8 to 2.95 s (first load after each of 6 starts) |
+| Transfer of scripts and styles | 1,036 KB | 296 KB |
+
+The room-not-loaded and fresh-process cases are still near or above 2 s locally; they depend on how fast the hosted database returns the board (about 475 ms for the snapshot and rows in the calibrated setup). The headline figure applies when the room is loaded, which is the situation of the five loads of one performance run after the first one. **No claim is made that the requirement is met in production**: that needs an independent production rerun (commands are in the final report of this phase); production differs in network, TLS, edge compression and CPU.
+
+**Not changed (and why):** the two-step handshake still waits for the server's `synced` message after the document arrives (one more round trip); changing that would alter the "Saved means saved" ordering and is not worth the risk. The initial state is encoded for every join (about 30 to 120 ms of server CPU locally). `DB_POOL_SIZE` and idle settings are untouched.
