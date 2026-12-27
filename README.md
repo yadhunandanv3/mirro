@@ -9,7 +9,57 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 **Status:** all six mandatory requirements, both good-to-have features (export, templates), smooth panning and the voice-to-sticky bonus are implemented ([`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)). Evidence is listed **by run, date and the commit each run tested** in [Verification evidence](#verification-evidence); a test result belongs to the commit named in its row, not to later commits. Not implemented: AI design critique through comments and multi-instance realtime scaling. See [Verification evidence](#verification-evidence) · [Known limitations](#known-limitations).
 
 ## Contents
-[Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Verification evidence](#verification-evidence) · [Known limitations](#known-limitations) · [Walkthrough](docs/WALKTHROUGH.md) · [Known limitations](#known-limitations) · [Documentation](#documentation)
+[Test login and evaluator access](#test-login-and-evaluator-access) · [Feature status](#feature-status) · [Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Verification evidence](#verification-evidence) · [Known limitations](#known-limitations) · [AI usage log](#ai-usage-log) · [Walkthrough](docs/WALKTHROUGH.md) · [Known limitations](#known-limitations) · [Documentation](#documentation)
+
+## Test Login and Evaluator Access
+**Live application:** <https://mirro-b3in.onrender.com>. Open it in a normal or an Incognito window. The free instance sleeps when idle, so the first request can take up to about a minute; the page works normally afterwards.
+
+There are **no shared test accounts and no published passwords**: every evaluator creates their own, in seconds, or uses isolated evaluation identities (below).
+
+**1. Register a fresh account.** Open the live URL, choose **Register**, enter any name, an email address (it is not verified and no email is sent) and a password of 8 to 72 characters. You land on your dashboard with a personal workspace.
+
+**2. Create and open a board.** On the dashboard press **New board** (or **Create your first board**), give it a title, press **Create board** and open it. Add notes with the Sticky tool (`S`), shapes, text, connectors and frames from the left toolbar. Wait for **Connected** and **Saved** in the header.
+
+**3. Test collaboration with two accounts.** Register a second account in another browser or an Incognito window. As the first user press **Share**, choose a role (editor, commenter or viewer), **Generate link**, copy it, and open it in the second window (the second user must be signed in). Both people now see each other's cursors and edits live; type in the same note from both, or switch one window offline in the browser's developer tools, edit, and reconnect. A viewer or commenter cannot edit and does not see the AI, Templates and microphone buttons.
+
+**4. Templates, export and voice notes** (editors and owners; export is available to everyone who can open the board). At the bottom of the left toolbar: the **microphone** (voice note: allow the microphone, speak, edit the transcript, **Create sticky**; Chrome or Edge recommended), the **Templates** icon (Retrospective or User Journey Map, then **Use template**; Ctrl+Z removes it) and the **Export** icon (PNG, SVG or PDF, entire board or selected objects).
+
+**5. AI facilitator** (editors and owners; needs the live Gemini free tier, so very heavy use can hit its quota). Create or select a few sticky notes (`Ctrl+A` selects all), press **Mirro AI** in the header, then **Cluster Notes**, **Generate Diagram** (type a description, for example "Draw a URL shortener architecture") or **Summarize Board**. Watch the progress stages; every change is one step you can undo and redo with **Undo AI** and **Redo AI** or Ctrl+Z, for everyone on the board.
+
+**6. Evaluation API: isolated identities and role tokens.** `POST /api/eval/session` needs no body and no login. It creates an isolated sandbox (a workspace, one board and four evaluation users) and returns exactly five keys: `board_id`, `owner_token`, `editor_token`, `commenter_token`, `viewer_token`. Tokens are Bearer tokens valid for 24 hours by default. Replace the placeholders below with the values you receive; never share them.
+
+```bash
+BASE=https://mirro-b3in.onrender.com
+curl -s -X POST $BASE/api/eval/session          # -> {"board_id": "...", "owner_token": "...", ...}
+
+curl -s -X POST $BASE/api/boards/<board_id>/objects \
+  -H "Authorization: Bearer <editor_token>" -H "Content-Type: application/json" \
+  -d '{"type":"sticky","x":120,"y":80,"text":"Hello from REST"}'      # -> {"id": "..."}
+
+curl -s $BASE/api/boards/<board_id>/objects -H "Authorization: Bearer <viewer_token>"   # -> {"objects": [...]}
+
+curl -s -X PATCH $BASE/api/boards/<board_id>/objects/<object_id> \
+  -H "Authorization: Bearer <editor_token>" -H "Content-Type: application/json" -d '{"text":"Edited"}'
+```
+A viewer or commenter token cannot create or change objects (HTTP 403).
+
+**Open an evaluation board in a browser.** Visit `https://mirro-b3in.onrender.com/board/<board_id>#eval_token=<one of the four tokens>`. The token is in the URL **fragment**, which is never sent to a server; the app reads it once, removes it from the address bar at once, and signs you in as that evaluation user (the owner, editor, commenter or viewer of that sandbox board) without a password, a cookie refresh or a registration. Objects created through the REST calls above appear live in that browser, and edits made in the browser are what `GET` returns. Details: [`docs/EVALUATION.md`](docs/EVALUATION.md).
+
+## Feature status
+| ID | Requirement | Status |
+|---|---|---|
+| M1 | Authentication, workspaces, boards, roles (owner, editor, commenter, viewer) enforced on the server, share links | Implemented, verified in production |
+| M2 | Infinite canvas: pan, zoom, sticky notes, rectangles, ellipses, text, connectors, frames; selection, move, resize, per-user undo | Implemented, verified in production |
+| M3 | Realtime CRDT collaboration (Yjs), live cursors, 10+ editors, reconnect and offline merge | Implemented; eleven simultaneous browser contexts and an offline regression verified in production |
+| M4 | Snapshots and incremental updates, version history, restore, 2,000-object boards | Implemented; production load time below |
+| M5 | Comments, threads, `@mentions`, notifications | Implemented |
+| M6 | Asynchronous AI facilitator: cluster notes, text to editable diagram, board summary; collaborative undo and redo | Implemented; live Gemini collaboration verified in production |
+| G1 | Export to PNG, SVG and PDF; Retrospective and User Journey Map templates | Implemented and deployed; the downloaded SVG file's content was not inspected by the independent acceptance test (blocked by its sandbox) |
+| G2 | Smooth panning with 2,000 objects | Implemented; 16.7 ms per frame in the production run |
+| Bonus | Voice to sticky notes | Implemented and deployed; a sticky was created through the voice panel in Chrome; the full manual microphone checklist is not yet executed |
+| Not built | AI design critique through comments; multi-instance realtime scaling | Not implemented |
+
+**Performance (2,000-object board, production, fresh browser cache):** the assignment requires that it loads in under two seconds. Four of five fresh-browser samples were under 2 s; the median was **1.920 s** and the worst **4.357 s**. Cold-room and Render cold-start loads were not measured. Evidence by run and commit: [Verification evidence](#verification-evidence).
 
 ## Features
 * **Accounts and boards:** registration and login (15-minute access token kept in memory, opaque HttpOnly refresh cookie), workspaces, boards (create, rename, delete, search, recent, shared with me).
@@ -76,7 +126,7 @@ flowchart LR
 * The **worker never touches a board directly**: it reads through the internal gateway and returns validated operations that the realtime process applies atomically.
 * In development the three services listen on 5000, 5001 and 5002 and the Vite dev server on 5173. In production the API is the only public process (see [Production build](#production-build-and-start)).
 
-Full design: [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md).
+Architecture, data model (ER diagram) and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). Original detailed design: [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md).
 
 ## Technology and why
 | Choice | Reason |
@@ -149,7 +199,7 @@ npm run build                     # client/dist
 node database/migrate.js --no-create-db   # or npm run db:migrate
 NODE_ENV=production PORT=10000 npm start
 ```
-`npm start` ([`scripts/start-all.mjs`](scripts/start-all.mjs)) runs three separate processes. The host's `PORT` goes to the **API only** (bound to `0.0.0.0`); realtime and the worker bind private loopback ports (5001, 5002) and never read `PORT`. The API serves `client/dist` (found automatically; `npm start` refuses to run in production without a build) and tunnels `WSS /ws` to the private realtime process, so the browser only ever talks to one origin. Deployment notes and a `render.yaml` for a single free Render web service are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md); commit `304ccaa` runs on Render; later local commits are not deployed.
+`npm start` ([`scripts/start-all.mjs`](scripts/start-all.mjs)) runs three separate processes. The host's `PORT` goes to the **API only** (bound to `0.0.0.0`); realtime and the worker bind private loopback ports (5001, 5002) and never read `PORT`. The API serves `client/dist` (found automatically; `npm start` refuses to run in production without a build) and tunnels `WSS /ws` to the private realtime process, so the browser only ever talks to one origin. Deployment notes and a `render.yaml` for a single free Render web service are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md); the application runs on Render (see Live application above).
 
 ## Evaluation API
 Enabled only when `EVAL_ENABLED=true` (otherwise these routes answer 404). Bearer tokens come from the session endpoint. Details, rate limits and the browser bootstrap link: [`docs/EVALUATION.md`](docs/EVALUATION.md).
@@ -233,10 +283,25 @@ Owner-run harness runs against the deployed application (harness and raw reports
 * "10 or more concurrent editors" is verified with 12 WebSocket clients locally and, in production, with eleven independent authenticated browser contexts (one owner and ten editors) running at the same time (18 of 18 checks, run 83b381).
 * Automated tests use a deterministic AI provider. Live Gemini was exercised with a few real requests during development and in the Phase 9O production run (3 model requests when nothing fails); free-tier quotas apply.
 
+## AI Usage Log
+This project was built with AI assistance, and the product itself calls an AI model at runtime. The two are different things and are listed separately.
+
+**AI tools used to develop the project**
+
+| Tool | Purpose | Contribution | Verification |
+|---|---|---|---|
+| Claude Code (Anthropic) | Implementation, debugging, automated tests, architecture review, documentation | Wrote most of the source code and tests and the documentation under the project owner's direction, phase by phase; ran the local test suites and investigated failures | Automated tests (Vitest unit and integration, Playwright in a real browser, the evaluation smoke test), lint and production builds run after the changes; local reproduction of reported defects; review of results by the project owner at each phase |
+| ChatGPT (OpenAI) | Requirement analysis, planning, testing strategy, review guidance, walkthrough preparation | Helped interpret the assignment, plan the phases and the test strategy, review reports and prepare for the technical walkthrough | Its guidance was turned into concrete requirements and checked against the code, the tests and the production runs; it did not write the deployed code |
+| Google Antigravity | Independent browser testing, production regression, defect reporting | Ran an independent acceptance test against the deployed application and reported defects (71 scenarios: 65 passed, 1 cosmetic failure, 5 blocked by its sandbox) | Findings were reproduced and fixed, or recorded as limitations, by the owner and Claude Code; blocked scenarios are not counted as passed |
+
+**AI used by the running product:** the Mirro AI facilitator (cluster sticky notes, text to diagram, board summary) calls the **Google Gemini API** on its free tier from the AI worker (`worker/src`). Board text is sent as delimited untrusted data, the reply is validated against strict schemas and can only produce four fixed operations, and every request is recorded in the `ai_usage_log` table with the quotas described in [`docs/AI_FACILITATOR.md`](docs/AI_FACILITATOR.md). No audio is ever sent to Gemini. Automated tests use a deterministic test provider and never call Gemini; live requests were made only in a few manually approved checks.
+
+**How the output was checked.** AI-assisted code, tests and documents were verified by the automated and manual checks named above, by independent tests of the deployed application, and by the project owner's review of the results; this log does not claim that every generated line was reviewed manually. No prompts, usage counts or dates are listed because they were not recorded for this log.
+
 ## Documentation
 | Topic | Document |
 |---|---|
-| Architecture and decisions | [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md), [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
+| Architecture and decisions | [`ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/MIRRO_ARCHITECTURE.md`](docs/MIRRO_ARCHITECTURE.md), [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
 | REST API | [`docs/API.md`](docs/API.md), [`docs/EVALUATION.md`](docs/EVALUATION.md) |
 | Realtime protocol and `/ws` proxy | [`docs/REALTIME_PROTOCOL.md`](docs/REALTIME_PROTOCOL.md) |
 | Canvas, presence, performance | [`docs/CANVAS.md`](docs/CANVAS.md), [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) |
