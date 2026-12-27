@@ -4,10 +4,12 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 
 ![Two browsers editing the same board](docs/screenshots/03-two-browsers-synchronized.png)
 
-**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); deployed as a single-port service on Render; the performance and AI-collaboration verification runs below were made against commit `48f4278`, and later commits (voice notes and documentation) are **not deployed** until pushed and redeployed. The voice-to-sticky bonus is implemented but its real-microphone behaviour is **not yet verified**. Export (PNG/SVG/PDF), templates, AI design critique through comments and multi-instance scaling are **not implemented**. See [Known limitations](#known-limitations).
+**Live application:** <https://mirro-b3in.onrender.com> (Render, TiDB Cloud). The free-tier instance may need up to about a minute to wake after idle time.
+
+**Status:** all six mandatory requirements, both good-to-have features (export, templates), smooth panning and the voice-to-sticky bonus are implemented ([`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)). Evidence is listed **by run, date and the commit each run tested** in [Verification evidence](#verification-evidence); a test result belongs to the commit named in its row, not to later commits. Not implemented: AI design critique through comments and multi-instance realtime scaling. See [Verification evidence](#verification-evidence) · [Known limitations](#known-limitations).
 
 ## Contents
-[Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Known limitations](#known-limitations) · [Documentation](#documentation)
+[Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Verification evidence](#verification-evidence) · [Known limitations](#known-limitations) · [Walkthrough](docs/WALKTHROUGH.md) · [Known limitations](#known-limitations) · [Documentation](#documentation)
 
 ## Features
 * **Accounts and boards:** registration and login (15-minute access token kept in memory, opaque HttpOnly refresh cookie), workspaces, boards (create, rename, delete, search, recent, shared with me).
@@ -34,6 +36,18 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 | Offline mode | Sharing |
 |---|---|
 | ![Editing while offline](docs/screenshots/05-offline-mode.png) | ![Share dialog with the join link masked](docs/screenshots/06-share-dialog.png) |
+
+| Export dialog (PNG, SVG, PDF) | Templates gallery |
+|---|---|
+| ![Export dialog](docs/screenshots/phase11/01-export-dialog.png) | ![Templates gallery with the Retrospective and User Journey Map previews](docs/screenshots/phase11/05-template-gallery.png) |
+
+| Retrospective template | User Journey Map template |
+|---|---|
+| ![Retrospective template inserted on a board](docs/screenshots/phase11/03-template-retrospective.png) | ![User Journey Map template inserted on a board](docs/screenshots/phase11/04-template-user-journey.png) |
+
+| Voice note: listening | Voice note: editable transcript |
+|---|---|
+| ![Voice panel while listening](docs/screenshots/phase10/01-voice-listening.png) | ![Voice panel with an editable transcript](docs/screenshots/phase10/02-voice-transcript.png) |
 
 ## Architecture
 ```mermaid
@@ -153,11 +167,12 @@ curl -s -X POST http://localhost:5000/api/eval/session
 `npm run test:eval` exercises all four hooks, all four roles, all six types and a concurrent burst.
 
 ## Testing
-Results on the author's machine (Windows 11, Node 22). **Local** and **hosted-database** runs are different things and are kept apart; nothing here is a deployment result.
+Results on the author's machine (Windows 11, Node 22). **Local** and **hosted-database** runs are different things and are kept apart; this table is not a deployment result. Production results are in [Verification evidence](#verification-evidence).
 
 | Where | Suite | Result |
 |---|---|---|
-| Local MySQL | `npm test` (Vitest, 59 files; Phase 9J.2) | 778 passed |
+| Local MySQL | `npm test` (Vitest, 68 files; Phase 11B, 2026-12-27) | 892 passed (Phase 9J.2, 59 files: 778 passed) |
+| Local MySQL | Browser specs run after the Phase 10 to 11B changes (templates, export, voice, responsive UI, roles, UI polish, canvas, history, frames, collaboration; Playwright, one worker) | 91 passed, 0 failed |
 | Local MySQL | Browser suite through the single public port (`E2E_PROXY=1`, run on 2026-12-24, before the database-pool and test-isolation changes) | 121 passed, 0 failed, 4 skipped (opt-in benchmarks) |
 | Local MySQL | Browser suite after the Phase 9I UI fixes (development server; run in two parts, see `docs/PROGRESS.md`) | first part 114 passed, 2 failed (one timeout, one machine suspension); rerun of the remaining and failed specs 46 passed, 1 test race fixed |
 | Local | `npm run test:eval`, `npm run lint`, `npm run build` | 10 of 10, clean, clean |
@@ -193,13 +208,30 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 
 **Version history.** Versions are full copies independent of the update log (automatic versions are kept up to 20, manual up to 50). Restoring is an ordinary Yjs update against the current document, computed on a fork and committed with a "before restore" safety version, so connected users see it live and it can be undone. A background compaction keeps the update log small. See [`docs/VERSION_HISTORY.md`](docs/VERSION_HISTORY.md).
 
+## Verification evidence
+Owner-run harness runs against the deployed application (harness and raw reports are kept outside the repository). Each line names the run, date and **deployed commit**; nothing is carried over from a different version.
+
+| Date (2026) | Run | Deployed commit | Result |
+|---|---|---|---|
+| 26 Dec | Evaluation API contract, 30 checks (`43ac2f`) | `f3a2ee3` | 30 of 30 passed |
+| 26 Dec | Eleven simultaneous authenticated browser contexts, one owner and ten editors, 18 checks (`83b381`) | `f3a2ee3` | 18 of 18 passed |
+| 26 Dec | Offline reconnect regression, 9 checks (`5bf16b`) | `f3a2ee3` | 9 of 9 passed |
+| 26 Dec | 2,000-object performance, 15 checks (`675e0d`) | `f3a2ee3` | 12 passed, **3 failed**: median load 2.38 s (the cause of the Phase 9N.1 optimisations) |
+| 27 Dec | 2,000-object performance, 15 checks (`ed8734`) | `48f4278` | 15 of 15 harness checks passed (see below) |
+| 27 Dec | Live Gemini two-user collaboration, 14 checks (`be9c1a`): cluster, diagram, summary, undo, redo, permissions, persistence, human edits preserved | `48f4278` | 14 of 14 passed |
+| 27 Dec | Independent acceptance test of the whole application ("Phase 12", 71 scenarios) | `6766d90` (as reported by the owner) | 65 passed, 1 failed (a cosmetic duplicate dropdown indicator on the Share button in one test browser), 5 blocked (not run, not passed: SVG file inspection, real microphone recognition, Ctrl+V paste, simultaneous two-user template use, re-login after logout); no critical or high-severity defects. Export and templates in this test: both templates, PNG (Standard and High) and PDF passed, an SVG download started, and inspection of the downloaded SVG file's content was blocked by the testing sandbox |
+
+**Load time with 2,000 objects (run `ed8734`, fresh browser cache):** the assignment requires that a 2,000-object board loads in under two seconds. Four of five fresh-browser loads were under 2 s (1.73, 1.75, 1.92 and 1.99 s); one took 4.357 s (worst); the median was 1.920 s. The harness's own pass rule is a median under 2 s; the assignment does not specify a median. **Loading with a cold server room (board idle on the server) and after a Render cold start was not measured in production** and can be slower. Panning and zooming averaged 16.7 ms per frame.
+
+**Features whose live behaviour was only partly verified:** voice to sticky notes (deployed; a sticky was created through the voice panel in Chrome by the owner, but the complete manual microphone checklist in [`docs/VOICE_NOTES.md`](docs/VOICE_NOTES.md) has not been executed); export and templates (implemented in commits `8822766` and `6766d90`; covered by the acceptance test except the blocked scenarios above).
+
 ## Known limitations
 * Not implemented: AI design critique through comments, multi-instance realtime scaling.
 * **Production verification (owner-run against the deployed build):** evaluation API 30 of 30 and eleven simultaneous users 18 of 18 (both at commit `f3a2ee3`), offline reconnect regression 9 of 9 (`f3a2ee3`), 2,000-object performance 15 of 15 (commit `48f4278`). The AI facilitator in a two-user session against live Gemini (cluster, diagram, summary, undo and redo, permissions, persistence, preserved human edits) passed 14 of 14 in production (run be9c1a). Not verified in production: load time with a cold server room or a cold Render start, and the full browser suite against the hosted database. `docs/DEPLOYMENT.md` has the checklist.
 * One realtime process per deployment (single writer per board); no horizontal scaling.
 * Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
 * "10 or more concurrent editors" is verified with 12 WebSocket clients locally and, in production, with eleven independent authenticated browser contexts (one owner and ten editors) running at the same time (18 of 18 checks, run 83b381).
-* The live Gemini integration was exercised with a small number of real requests during development; automated tests use a deterministic provider.
+* Automated tests use a deterministic AI provider. Live Gemini was exercised with a few real requests during development and in the Phase 9O production run (3 model requests when nothing fails); free-tier quotas apply.
 
 ## Documentation
 | Topic | Document |
@@ -212,6 +244,8 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 | Version history | [`docs/VERSION_HISTORY.md`](docs/VERSION_HISTORY.md) |
 | Comments and notifications | [`docs/COMMENTS_AND_NOTIFICATIONS.md`](docs/COMMENTS_AND_NOTIFICATIONS.md) |
 | Requirements audit | [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md) |
+| Voice notes, export and templates | [`docs/VOICE_NOTES.md`](docs/VOICE_NOTES.md), [`docs/CANVAS.md`](docs/CANVAS.md) sections 15 and 16 |
+| Walkthrough preparation (architecture explained from the source, demo plans, interview questions) | [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) |
 | Production readiness and database compatibility | [`docs/PRODUCTION_READINESS.md`](docs/PRODUCTION_READINESS.md) |
 | Deployment and hosting research | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), [`docs/DEPLOYMENT_FEASIBILITY.md`](docs/DEPLOYMENT_FEASIBILITY.md) |
 | Local MySQL helper (Windows) | [`docs/LOCAL_MYSQL.md`](docs/LOCAL_MYSQL.md) |
