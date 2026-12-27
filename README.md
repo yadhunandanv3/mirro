@@ -4,7 +4,7 @@ Mirro is a realtime collaborative whiteboard with an AI facilitator. Many people
 
 ![Two browsers editing the same board](docs/screenshots/03-two-browsers-synchronized.png)
 
-**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); deployed as a single-port service on Render (commit `304ccaa`); later changes, including the Phase 9I UI fixes, are **not deployed** until pushed and redeployed. Export (PNG/SVG/PDF), templates and the bonus items are **not implemented**. See [Known limitations](#known-limitations).
+**Status:** feature complete for the six mandatory requirements (see [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md)); deployed as a single-port service on Render; the performance and AI-collaboration verification runs below were made against commit `48f4278`, and later commits are **not deployed** until pushed and redeployed. Export (PNG/SVG/PDF), templates and the bonus items are **not implemented**. See [Known limitations](#known-limitations).
 
 ## Contents
 [Features](#features) · [Architecture](#architecture) · [Technology](#technology-and-why) · [Repository layout](#repository-layout) · [Local setup](#local-setup) · [Configuration](#configuration) · [Commands](#commands) · [Production build](#production-build-and-start) · [Evaluation API](#evaluation-api) · [Testing](#testing) · [Performance](#performance) · [How it works](#how-it-works) · [Known limitations](#known-limitations) · [Documentation](#documentation)
@@ -179,6 +179,8 @@ Measured on one development machine with a production build in headless Edge usi
 
 The canvas mounts only the objects near the viewport; Yjs remains the single source of truth.
 
+**Production (owner-run, https://mirro-b3in.onrender.com, empty browser cache, 2,000-object board, five fresh browser contexts):** the median time until the document was synchronised, the canvas drawn and the board interactive was **1.92 s** (samples 1.73, 1.75, 1.92, 1.99 and 4.36 s; worst 4.36 s), against **2.38 s** (2.29 to 2.63 s) before the Phase 9N.1 startup optimisations. The assignment requires that a 2,000-object board loads in under two seconds. **Four of the five samples were under 2 s (1.73, 1.75, 1.92 and 1.99 s); the first load took 4.357 s, so the requirement was not met on every single load.** The harness's pass criterion (the median of five loads under 2 s) was met, and the margin is thin: one sample was 1.995 s. Panning and zooming stayed at about 16.7 ms per frame. These runs measured a board whose server room was already loaded; **cold-room loads (board idle on the server) and a cold Render start were not measured in production** and can be slower. Details: [`docs/PROGRESS.md`](docs/PROGRESS.md), Phase 9N.1.
+
 ## How it works
 **AI facilitator.** A request becomes a row in `ai_jobs`; the worker claims it, reserves quota in `ai_usage_log` (10 requests per minute and 400 per day by default, retries counted, no fallback model), sends the board text to Gemini as delimited untrusted data, validates the reply against strict schemas and hands a fixed set of operations (create frame, create object, connect, adopt) to the realtime process. Realtime applies them to a fork, commits them with the AI operation record in one MySQL transaction, then publishes them. Model output can never change anything outside that operation set. See [`docs/AI_FACILITATOR.md`](docs/AI_FACILITATOR.md).
 
@@ -190,10 +192,10 @@ The canvas mounts only the objects near the viewport; Yjs remains the single sou
 
 ## Known limitations
 * Not implemented: PNG/SVG/PDF export, templates, voice to sticky notes, AI design critique through comments, multi-instance realtime scaling.
-* The deployed build is commit `304ccaa`; the Phase 9I UI fixes are not deployed and need an independent production retest. The hosted-database layer (TiDB Cloud Starter: TLS, migrations, pool behaviour, the integration suites) was validated on an isolated test database; what is still unverified is Render itself (its proxy, `wss`, cold starts, 512 MB memory) and the production database. `docs/DEPLOYMENT.md` has the checklist.
+* **Production verification (owner-run against the deployed build):** evaluation API 30 of 30 and eleven simultaneous users 18 of 18 (both at commit `f3a2ee3`), offline reconnect regression 9 of 9 (`f3a2ee3`), 2,000-object performance 15 of 15 (commit `48f4278`). The AI facilitator in a two-user session against live Gemini (cluster, diagram, summary, undo and redo, permissions, persistence, preserved human edits) passed 14 of 14 in production (run be9c1a). Not verified in production: load time with a cold server room or a cold Render start, and the full browser suite against the hosted database. `docs/DEPLOYMENT.md` has the checklist.
 * One realtime process per deployment (single writer per board); no horizontal scaling.
 * Rate limits are per process and in memory; the hosted database's backups are the host's responsibility.
-* "10 or more concurrent editors" is verified with 12 WebSocket clients and 6 real browsers, not with 10 browsers.
+* "10 or more concurrent editors" is verified with 12 WebSocket clients locally and, in production, with eleven independent authenticated browser contexts (one owner and ten editors) running at the same time (18 of 18 checks, run 83b381).
 * The live Gemini integration was exercised with a small number of real requests during development; automated tests use a deterministic provider.
 
 ## Documentation

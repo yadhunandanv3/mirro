@@ -2,7 +2,7 @@
 
 **Phase 9B update (2026-12-24):** the single-port architecture is implemented (API serves the client and tunnels `/ws` to a private realtime process), the PORT collision is fixed, a hosted-database compatibility check exists, and memory was measured. See section 9. Sections 1 to 8 below were written in Phase 9A; statements about a missing `/ws` proxy are superseded by section 9 and `docs/DEPLOYMENT.md`.
 
-Audit date: 2026-12-24. **Status note (updated in Phase 9I): the audit text below is from 2026-12-24 and predates the Render deployment of commit `304ccaa`; later fixes are not deployed.** This document says what the code does today, what was fixed in Phase 9A, and what is still open. Environment variable **names** only; never values.
+Audit date: 2026-12-24. **Status note (updated in Phase 9I): the audit text below is from 2026-12-24 and predates the Render deployment of commit `304ccaa`; later fixes are not deployed (superseded: the application was redeployed and verified in production at commits `f3a2ee3` and `48f4278`, see `docs/PROGRESS.md`, Phases 9K to 9O).** This document says what the code does today, what was fixed in Phase 9A, and what is still open. Environment variable **names** only; never values.
 
 ## 1. Architecture as it would run
 
@@ -276,4 +276,4 @@ SHOW GRANTS FOR '<prefix>.mirro_app'@'%';
 The console's SQL Users page can also create a user with a built-in Read-Write role; check with `SHOW GRANTS` that it is not wider than `mirro_production` before using it. Test of the account: after the first deploy, the health check, registration, saving a board and an AI-free evaluation session must work; a `CREATE TABLE` attempt by that account must be refused. If the restricted account causes any problem, the fallback is the admin account (works, wider than necessary).
 
 ### 9.13 Phase 9H independent QA and Phase 9I UI fixes
-Summary, root causes, the aborted-request investigation and the verification table are in `docs/PROGRESS.md` (section "Phase 9H and 9I"). Status: fixes exist **locally only**; the deployed application (commit 304ccaa) still has the defects until a deployment of the fixed code is retested. One observation needs an owner decision (a cancelled session refresh followed by a return after more than 10 seconds can sign the user out).
+Summary, root causes, the aborted-request investigation and the verification table are in `docs/PROGRESS.md` (section "Phase 9H and 9I"). Status at that phase: fixes existed **locally only**; the application deployed at that time (commit 304ccaa) still had the defects until the fixed code was redeployed and retested (done later; see Phases 9K to 9O). One observation needs an owner decision (a cancelled session refresh followed by a return after more than 10 seconds can sign the user out).

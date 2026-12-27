@@ -9,9 +9,9 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 | M1 authentication, workspaces, boards, roles, share links | complete |
 | M2 canvas and editing | complete |
 | M3 realtime collaboration, presence, offline | complete (scale limits stated below) |
-| M4 compaction, versions, restore, 2,000-object load | complete locally |
+| M4 compaction, versions, restore, 2,000-object load | complete; load time verified in production on 2026-12-27 (4 of 5 samples under 2 s, median 1.92 s, worst 4.357 s: see `docs/PROGRESS.md` Phase 9N.1) |
 | M5 comments, threads, mentions, notifications | complete |
-| M6 Mirro AI | complete locally (live Gemini only partly verified) |
+| M6 Mirro AI | complete; a two-user live-Gemini session (cluster, diagram, summary, undo, redo, permissions, persistence) passed 14 of 14 in production (Phase 9O) |
 | G1 PNG, SVG, PDF export and templates | **missing** |
 | G2 smooth panning with 2,000 objects | complete locally |
 | Bonus: voice, AI critique through comments, two-instance scaling | missing |
@@ -37,7 +37,7 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 ## M3 Yjs sync, live cursors and names, 10 or more concurrent editors, six-browser collaboration, reconnect, offline merge
 - **Implementation:** `realtime/src` (rooms, persistence, gateway), `client/src/realtime/MirroProvider.js` and the IndexedDB outbox, `client/src/presence/`.
 - **Tests:** `tests/integration/realtime-sync.test.js` (12 concurrent WebSocket clients converge), `realtime-ws.test.js`, `realtime-lifecycle.test.js`, `realtime-persistence.test.js`, `mirro-provider.test.js`, `presence.test.js`; e2e `collab.spec.js` ("24. six independent sessions edit the same board concurrently and converge"), `presence.spec.js`, `offline.spec.js` (network loss, reload with unsent edits, hard realtime crash, demoted user's offline edits).
-- **Evidence (A):** convergence with 12 protocol-level clients and six real browsers; cursors and names in six browsers; offline edits merge on reconnect; acknowledgement only after the MySQL commit.
+- **Evidence (A):** convergence with 12 protocol-level clients and six real browsers locally, and eleven independent authenticated browser contexts at the same time in production (run 83b381, 18 of 18); cursors and names in six browsers; offline edits merge on reconnect; acknowledgement only after the MySQL commit.
 - **Limitations:** **ten or more concurrent browsers were not tested**; ten or more editors are covered at the protocol level only (12 clients). Realtime runs as a single writer process per board (see "Realtime scaling" below). There is no global connection cap (only a per-socket message rate, a payload cap and an authentication timeout).
 - **Remaining work:** none required; a 10-browser e2e run would turn the protocol-level evidence into browser evidence (estimated half a day, machine-limited).
 - **Deployment dependencies:** a host that keeps WebSockets open (proxy idle timeouts above the 25 s heartbeat), `CORS_ORIGIN` listing the real page origin (WebSocket Origin check), exactly one realtime instance.
@@ -47,7 +47,7 @@ Summary: M1 to M6 complete and tested locally. G2 met locally. **G1 (export and 
 - **Implementation:** `realtime/src/persistence`, `realtime/src/versions`, `server/src/services/versionService.js`, `client/src/history/`.
 - **Tests:** `realtime-compaction.test.js`, `durability-phase7.test.js`, `versions-restore.test.js`, `provider-restore.test.js`; e2e `history.spec.js`, `culling.spec.js`, `benchmark.spec.js` (opt-in).
 - **Evidence (A):** compaction on by default; restore is an ordinary update; crashes mid-compaction lose nothing; versions are independent copies. **Measured locally** (production build, headless Edge, software rendering): 2,000 objects load to interactive in 683 ms median of 3 (656 to 738 ms) in Phase 9A; 648 ms in Phase 5, 671 ms in Phase 7 (`docs/PERFORMANCE.md`).
-- **Limitations:** the number is for a local machine with a local database; a hosted database, network latency and a slower CPU will add to it. The two-second target is **not verified for any public deployment**.
+- **Limitations:** the number is for a local machine with a local database; a hosted database, network latency and a slower CPU will add to it. This paragraph is the Phase 9A state. Since then the target was measured in production (2026-12-27): four of five empty-cache samples were under 2 s (1.73 to 1.99 s), the fifth took 4.357 s, the median was 1.92 s; the cold-room and cold-start cases were not measured. See `docs/PROGRESS.md`, Phase 9N.1.
 - **Remaining work:** re-measure once on the deployed system (Phase 9B).
 - **Deployment dependencies:** a MySQL that accepts one snapshot row of about 0.5 MB (about 420 KB for 2,000 objects) and `max_allowed_packet` of at least a few MB (smoke check V3).
 - **Status:** complete locally; deployed performance unverified.
